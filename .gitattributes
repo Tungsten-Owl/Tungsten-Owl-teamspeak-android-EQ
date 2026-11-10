@@ -1,0 +1,8 @@
+# Shell / Python 脚本会在 Git Bash 与 Linux 编译机上直接执行：
+# 检出为 CRLF 会导致 "bad interpreter: ^M" 或远端脚本语法错误。
+*.sh text eol=lf
+*.py text eol=lf
+
+# Windows 批处理保持 CRLF，双击执行更稳妥。
+*.bat text eol=crlf
+*.ps1 text eol=crlf
