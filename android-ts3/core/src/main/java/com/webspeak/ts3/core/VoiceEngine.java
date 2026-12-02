@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -62,6 +63,22 @@ public final class VoiceEngine {
 
     private Thread jitterThread;
     private volatile boolean jitterRunning;
+
+    /**
+     * Speaking indicator state.
+     *
+     * <p>{@code talkTimes} records the last moment each remote client produced
+     * decoded audio loud enough to count as speech; {@code selfTalkAt} does the
+     * same for the local microphone feed. Both use {@link System#nanoTime()}
+     * and expire after {@link #TALK_WINDOW_NANOS}, so a client that stops
+     * talking drops out of the indicator without an explicit "stop" event.
+     * The RMS gate keeps Opus comfort noise and DTX padding from lighting the
+     * indicator on silent continuous-transmission senders.
+     */
+    private final Map<Integer, Long> talkTimes = new HashMap<>();
+    private volatile long selfTalkAt;
+    private static final long TALK_WINDOW_NANOS = 450_000_000L;
+    private static final double TALK_RMS = 200D;
 
     public VoiceEngine(PcmSink sink) {
         this.sink = sink;
@@ -126,7 +143,9 @@ public final class VoiceEngine {
         microphone.clear();
         synchronized (downlinkLock) {
             downlinks.clear();
+            talkTimes.clear();
         }
+        selfTalkAt = 0L;
         pendingCount = 0;
     }
 
@@ -134,6 +153,7 @@ public final class VoiceEngine {
         if (samples == null || length <= 0) return;
         synchronized (this) {
             if (closed || microphoneMuted) return;
+            if (isSpeech(samples, length)) selfTalkAt = System.nanoTime();
             int offset = 0;
             while (offset < length) {
                 int copy = Math.min(length - offset, FRAME_SAMPLES - pendingCount);
@@ -385,7 +405,15 @@ public final class VoiceEngine {
                 if (downlink.inactive(System.nanoTime())) iterator.remove();
             }
         }
+        long now = System.nanoTime();
         for (Output output : outputs) {
+            // Speaking indicator: measure before the volume gain so the UI
+            // reflects the sender, not the local listening level.
+            if (isSpeech(output.pcm, output.pcm.length)) {
+                synchronized (downlinkLock) {
+                    talkTimes.put(output.clientId, now);
+                }
+            }
             float gain = volume;
             if (gain != 1.0f) {
                 for (int i = 0; i < output.pcm.length; i++) {
@@ -417,8 +445,46 @@ public final class VoiceEngine {
         if (muted) {
             synchronized (downlinkLock) {
                 downlinks.clear();
+                talkTimes.clear();
             }
         }
+    }
+
+    /**
+     * Client ids whose decoded audio was loud within the last
+     * {@value #TALK_WINDOW_NANOS} ns. Expired entries are dropped on read, so
+     * the map cannot grow past the number of recent speakers.
+     *
+     * <p>Only meaningful while the speaker is unmuted: with playback muted no
+     * downlink is decoded, hence nothing can be measured.
+     */
+    public Set<Integer> getTalkingClients() {
+        long now = System.nanoTime();
+        Set<Integer> result = new java.util.HashSet<>();
+        synchronized (downlinkLock) {
+            Iterator<Map.Entry<Integer, Long>> iterator = talkTimes.entrySet().iterator();
+            while (iterator.hasNext()) {
+                Map.Entry<Integer, Long> entry = iterator.next();
+                if (now - entry.getValue() <= TALK_WINDOW_NANOS) result.add(entry.getKey());
+                else iterator.remove();
+            }
+        }
+        return result;
+    }
+
+    /** True while the local microphone feed counts as speech. */
+    public boolean isSelfTalking() {
+        long last = selfTalkAt;
+        return last != 0L && System.nanoTime() - last <= TALK_WINDOW_NANOS;
+    }
+
+    private static boolean isSpeech(short[] pcm, int length) {
+        if (pcm == null || length <= 0) return false;
+        double sum = 0D;
+        for (int i = 0; i < length; i++) {
+            sum += (double) pcm[i] * pcm[i];
+        }
+        return Math.sqrt(sum / length) > TALK_RMS;
     }
 
     public synchronized float getVolume() {

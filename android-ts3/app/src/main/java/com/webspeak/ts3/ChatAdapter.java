@@ -2,6 +2,9 @@ package com.webspeak.ts3;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -73,8 +76,19 @@ final class ChatAdapter extends BaseAdapter {
                 ? " " + context.getString(R.string.chat_private)
                 : message.targetMode == ChatMessage.TARGET_SERVER
                 ? " " + context.getString(R.string.chat_server) : "";
-        line.setText(time.format(new Date(message.timestamp)) + "  " + sender + target + ": " + message.message);
-        line.setTextColor(message.outgoing ? Color.parseColor("#8fc7ff") : Color.parseColor("#e8eef4"));
+        // Time and sender in a soft tone, the message body in full text colour,
+        // carried in a rounded bubble that differs for own messages.
+        SpannableStringBuilder text = new SpannableStringBuilder();
+        int metaEnd = (time.format(new Date(message.timestamp)) + "  " + sender + target).length();
+        text.append(time.format(new Date(message.timestamp))).append("  ")
+                .append(sender).append(target);
+        text.setSpan(new ForegroundColorSpan(Color.parseColor("#8b7cb8")), 0, metaEnd,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.append(": ").append(message.message);
+        line.setText(text);
+        line.setTextColor(context.getColor(R.color.text));
+        line.setBackgroundResource(message.outgoing
+                ? R.drawable.bubble_out : R.drawable.bubble_in);
         return view;
     }
 }

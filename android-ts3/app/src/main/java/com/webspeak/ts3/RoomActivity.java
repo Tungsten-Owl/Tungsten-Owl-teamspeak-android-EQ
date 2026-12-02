@@ -4,11 +4,15 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.pm.PackageManager;
+import android.graphics.Typeface;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -93,6 +97,12 @@ public final class RoomActivity extends BaseActivity {
     private ConnectivityManager.NetworkCallback networkCallback;
     private WifiManager.WifiLock wifiLock;
     private AlertDialog microphoneIntro;
+
+    /** Speaking-indicator poll: see {@link #pollTalking()}. */
+    private static final long TALK_POLL_MS = 120L;
+    private final Handler talkHandler = new Handler(Looper.getMainLooper());
+    private final Set<Integer> lastTalking = new HashSet<>();
+    private Runnable talkPoller;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -227,6 +237,7 @@ public final class RoomActivity extends BaseActivity {
                 chatBar.setVisibility("chat".equals(tabId) ? View.VISIBLE : View.GONE));
         tabHost.setCurrentTab(0);
         chatBar.setVisibility(View.GONE);
+        styleTabs();
 
         channelList = channelsView.findViewById(R.id.channel_list);
         memberList = membersView.findViewById(R.id.member_list);
@@ -235,7 +246,7 @@ public final class RoomActivity extends BaseActivity {
 
         avatars = new AvatarRepository(this, session);
         channelAdapter = new ChannelAdapter(this, avatars);
-        memberAdapter = new MemberAdapter(this);
+        memberAdapter = new MemberAdapter(this, avatars);
         chatAdapter = new ChatAdapter(this, avatars);
         eventAdapter = new EventAdapter(this);
         avatars.setOnLoaded(() -> runOnUiThread(() -> {
@@ -460,6 +471,7 @@ public final class RoomActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        startTalkPoller();
         if (!KeepAlive.isEnabled(this)) acquireWifiLock();
         if (reconnecting) return;
         audio.startPlayback();
@@ -470,6 +482,7 @@ public final class RoomActivity extends BaseActivity {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        stopTalkPoller();
         // While the background service owns the session it also owns capture and
         // the Wi-Fi lock. Releasing them here is exactly what used to drop the
         // connection (and mute the microphone) the moment the screen went off.
@@ -495,8 +508,79 @@ public final class RoomActivity extends BaseActivity {
         if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
     }
 
+    private void startTalkPoller() {
+        if (talkPoller == null) {
+            talkPoller = new Runnable() {
+                @Override
+                public void run() {
+                    pollTalking();
+                    talkHandler.postDelayed(this, TALK_POLL_MS);
+                }
+            };
+        }
+        talkHandler.removeCallbacks(talkPoller);
+        pollTalking();
+        talkHandler.postDelayed(talkPoller, TALK_POLL_MS);
+    }
+
+    private void stopTalkPoller() {
+        if (talkPoller != null) talkHandler.removeCallbacks(talkPoller);
+    }
+
+    /**
+     * Speaking indicator ("who is talking"). Merges three sources:
+     * <ul>
+     *   <li>downlink audio loudness measured in {@link VoiceEngine} — works on
+     *       every server, including continuous-transmission senders;</li>
+     *   <li>the server's {@code client_flag_talking} broadcasts, which also
+     *       cover speakers whose audio this client cannot decode;</li>
+     *   <li>the local microphone loudness, so your own row lights up too.</li>
+     * </ul>
+     * The merged set only reaches the adapters when it actually changed, so
+     * idle ticks are free and the lists are not rebuilt while nobody speaks.
+     */
+    private void pollTalking() {
+        if (session == null || voice == null || channelAdapter == null) return;
+        Set<Integer> talking = voice.getTalkingClients();
+        for (MemberInfo member : session.getMembers()) {
+            if (member.talking) talking.add(member.id);
+        }
+        if (voice.isSelfTalking()) talking.add(session.getSelfId());
+        if (talking.equals(lastTalking)) return;
+        lastTalking.clear();
+        lastTalking.addAll(talking);
+        channelAdapter.setTalking(new HashSet<>(talking));
+        memberAdapter.setTalking(new HashSet<>(talking));
+    }
+
+    /** Restyles the framework TabWidget to match the violet theme. */
+    private void styleTabs() {
+        android.widget.TabWidget tabs = tabHost.getTabWidget();
+        tabs.setStripEnabled(false);
+        tabs.setDividerDrawable(new android.graphics.drawable.ColorDrawable(
+                android.graphics.Color.TRANSPARENT));
+        for (int i = 0; i < tabs.getTabCount(); i++) {
+            View child = tabs.getChildTabViewAt(i);
+            if (child == null) continue;
+            child.setBackgroundResource(R.drawable.tab_bg);
+            if (child instanceof TextView) {
+                TextView text = (TextView) child;
+                text.setTextColor(getResources().getColorStateList(R.color.tab_text, getTheme()));
+                text.setTextSize(13);
+                text.setGravity(Gravity.CENTER);
+                text.setTypeface(text.getTypeface(), Typeface.BOLD);
+                text.setPadding(0, dp(11), 0, dp(11));
+            }
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
     @Override
     protected void onDestroy() {
+        stopTalkPoller();
         releaseWifiLock();
         if (microphoneIntro != null) {
             microphoneIntro.dismiss();
@@ -764,6 +848,7 @@ public final class RoomActivity extends BaseActivity {
     private void updateMicrophoneButton() {
         boolean on = audio.isMicrophoneRunning();
         microphoneButton.setText(on ? R.string.mic_on : R.string.mic_off);
+        microphoneButton.setTextColor(getColor(on ? R.color.talking : R.color.text));
     }
 
     private void showSettings() {
@@ -1232,7 +1317,9 @@ public final class RoomActivity extends BaseActivity {
     }
 
     private void updateSpeakerButton() {
-        speakerButton.setText(voice.isSpeakerMuted() ? R.string.speaker_off : R.string.speaker_on);
+        boolean on = !voice.isSpeakerMuted();
+        speakerButton.setText(on ? R.string.speaker_on : R.string.speaker_off);
+        speakerButton.setTextColor(getColor(on ? R.color.text : R.color.danger));
     }
 
     private boolean hasMicrophonePermission() {

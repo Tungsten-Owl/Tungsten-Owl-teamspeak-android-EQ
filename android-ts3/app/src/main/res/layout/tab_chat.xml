@@ -9,6 +9,13 @@
         android:id="@+id/chat_list"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:divider="@color/divider"
-        android:dividerHeight="1dp" />
+        android:background="@android:color/transparent"
+        android:clipToPadding="false"
+        android:divider="@null"
+        android:dividerHeight="0dp"
+        android:listSelector="@android:color/transparent"
+        android:paddingTop="5dp"
+        android:paddingBottom="12dp"
+        android:scrollbarStyle="outsideOverlay"
+        android:scrollbars="vertical" />
 </LinearLayout>

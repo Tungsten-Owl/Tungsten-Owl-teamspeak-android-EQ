@@ -1457,7 +1457,11 @@ public final class Ts3Session {
         member.outputMuted = boolOf(map, "client_output_muted", member.outputMuted);
         member.outputOnlyMuted = boolOf(map, "client_outputonly_muted", member.outputOnlyMuted);
         member.away = boolOf(map, "client_away", member.away);
-        member.talking = boolOf(map, "client_is_talker", member.talking);
+        // client_flag_talking is the live "is transmitting voice right now" flag
+        // the server broadcasts on talk start/stop; client_is_talker is only the
+        // talker *permission* and must not drive the speaking indicator.
+        member.talking = boolOf(map, "client_flag_talking", member.talking);
+        member.talker = boolOf(map, "client_is_talker", member.talker);
         member.prioritySpeaker = boolOf(map, "client_is_priority_speaker", member.prioritySpeaker);
         member.channelCommander = boolOf(map, "client_is_channel_commander", member.channelCommander);
         member.recording = boolOf(map, "client_is_recording", member.recording);

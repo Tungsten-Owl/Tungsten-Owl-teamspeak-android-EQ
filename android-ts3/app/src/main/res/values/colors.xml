@@ -1,13 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background">#0f1419</color>
-    <color name="surface">#1a222b</color>
-    <color name="surface_alt">#222c37</color>
-    <color name="text">#e8eef4</color>
-    <color name="muted">#8fa1b3</color>
-    <color name="accent">#4aa8ff</color>
-    <color name="danger">#ff6b6b</color>
-    <color name="divider">#2a3642</color>
+    <!-- Deep violet night palette, shared with the splash screen. -->
+    <color name="background">#130a22</color>
+    <color name="background_deep">#0e0618</color>
+    <color name="surface">#1d1133</color>
+    <color name="surface_alt">#271a45</color>
+    <color name="card">#1e1236</color>
+    <color name="card_pressed">#2c1d50</color>
+    <color name="stroke">#33245a</color>
+    <color name="text">#f0eaff</color>
+    <color name="muted">#a294c4</color>
+    <color name="accent">#b388ff</color>
+    <color name="accent_deep">#7c4dff</color>
+    <color name="accent_pressed">#6a3ae0</color>
+    <color name="danger">#ff6b81</color>
+    <color name="danger_bg">#33131f</color>
+    <color name="divider">#2c1e4e</color>
+    <color name="talking">#4ade80</color>
+    <color name="talking_bg">#16301f</color>
+    <color name="warning">#ffd28a</color>
+    <color name="chat_in_bg">#241a3d</color>
+    <color name="chat_out_bg">#32245c</color>
+    <color name="tab_idle">#8f7fb5</color>
+    <color name="ripple">#33245c</color>
     <color name="splash_top">#1a0b33</color>
     <color name="splash_bottom">#2c1454</color>
     <color name="splash_ring">#b388ff</color>

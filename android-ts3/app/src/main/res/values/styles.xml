@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/background</item>
+        <item name="android:windowBackground">@drawable/bg_app</item>
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:colorPrimary">@color/surface</item>
-        <item name="android:colorPrimaryDark">@color/background</item>
+        <item name="android:colorPrimaryDark">@color/background_deep</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:textColorSecondary">@color/muted</item>
-        <item name="android:statusBarColor">@color/background</item>
-        <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:statusBarColor">@color/background_deep</item>
+        <item name="android:navigationBarColor">@color/background_deep</item>
+        <item name="android:colorControlHighlight">@color/ripple</item>
+        <item name="android:colorControlActivated">@color/accent</item>
+        <item name="android:textColorHighlight">#40b388ff</item>
     </style>
 
     <!-- Launch screen: the artwork is animated in SplashActivity, this theme only

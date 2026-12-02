@@ -26,7 +26,14 @@ public final class MemberInfo {
     public boolean outputMuted;
     public boolean outputOnlyMuted;
     public boolean away;
+    /**
+     * True while the server reports this client actively transmitting voice
+     * ({@code client_flag_talking}). This is the TS3 "who is talking now"
+     * signal; do not confuse it with {@link #talker}.
+     */
     public boolean talking;
+    /** True when the client holds talker permission ({@code client_is_talker}). */
+    public boolean talker;
     public boolean prioritySpeaker;
     public boolean channelCommander;
     public boolean recording;

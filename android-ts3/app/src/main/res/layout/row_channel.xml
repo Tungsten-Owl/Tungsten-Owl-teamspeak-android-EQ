@@ -2,12 +2,22 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@drawable/card_row"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingLeft="14dp"
-    android:paddingTop="12dp"
-    android:paddingRight="14dp"
-    android:paddingBottom="12dp">
+    android:paddingLeft="12dp"
+    android:paddingTop="11dp"
+    android:paddingRight="12dp"
+    android:paddingBottom="11dp">
+
+    <!-- Lit while anyone inside this channel is talking. -->
+    <View
+        android:id="@+id/channel_dot"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_marginRight="9dp"
+        android:background="@drawable/dot_talking"
+        android:visibility="invisible" />
 
     <TextView
         android:id="@+id/channel_name"
@@ -22,6 +32,12 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginLeft="8dp"
+        android:background="@drawable/chip_count"
+        android:paddingLeft="9dp"
+        android:paddingTop="3dp"
+        android:paddingRight="9dp"
+        android:paddingBottom="3dp"
         android:textColor="@color/muted"
-        android:textSize="12sp" />
+        android:textSize="11sp"
+        android:visibility="gone" />
 </LinearLayout>

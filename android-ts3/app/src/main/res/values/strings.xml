@@ -12,6 +12,7 @@
     <string name="chat_you">我</string>
     <string name="chinese">中文</string>
     <string name="client_fallback">用户 %1$d</string>
+    <string name="channel_fallback">频道 %1$d</string>
     <string name="connect">连接</string>
     <string name="connected_status">已连接</string>
     <string name="connecting_relay_status">正在通过中继 %1$s 连接 %2$s:%3$d…</string>
@@ -33,6 +34,17 @@
     <string name="member_away">离开</string>
     <string name="member_online">在线</string>
     <string name="member_self">（我）</string>
+    <string name="member_talking">正在说话</string>
+    <string name="member_self_chip">我</string>
+    <string name="badge_talking">说话中</string>
+    <string name="badge_muted">静音</string>
+    <string name="flag_in_muted">麦克风静音</string>
+    <string name="flag_out_muted">输出静音</string>
+    <string name="flag_away">离开</string>
+    <string name="flag_priority">优先发言</string>
+    <string name="flag_talker">讲话者</string>
+    <string name="chat_hint">输入消息…</string>
+    <string name="identity_hint">留空则自动生成新身份</string>
     <string name="members">成员</string>
     <string name="mic_intro_enable">开启麦克风</string>
     <string name="mic_intro_later">稍后</string>

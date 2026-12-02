@@ -2,17 +2,19 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="?android:attr/selectableItemBackground"
     android:gravity="top"
     android:orientation="horizontal"
     android:paddingLeft="12dp"
-    android:paddingTop="8dp"
+    android:paddingTop="5dp"
     android:paddingRight="12dp"
-    android:paddingBottom="8dp">
+    android:paddingBottom="5dp">
 
     <ImageView
         android:id="@+id/chat_avatar"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_marginTop="2dp"
         android:layout_marginRight="10dp"
         android:contentDescription="@null"
         android:scaleType="fitCenter" />
@@ -22,6 +24,12 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
+        android:background="@drawable/bubble_in"
+        android:lineSpacingMultiplier="1.15"
+        android:paddingLeft="12dp"
+        android:paddingTop="8dp"
+        android:paddingRight="12dp"
+        android:paddingBottom="8dp"
         android:textColor="@color/text"
-        android:textSize="14sp" />
+        android:textSize="13.5sp" />
 </LinearLayout>

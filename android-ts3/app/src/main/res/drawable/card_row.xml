@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- List row card. The inset keeps a margin around the rounded surface,
+     because ListView ignores layout margins on item roots. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="8dp"
+    android:insetRight="8dp"
+    android:insetTop="3dp"
+    android:insetBottom="3dp">
+    <selector>
+        <item android:state_pressed="true">
+            <shape android:shape="rectangle">
+                <corners android:radius="14dp" />
+                <solid android:color="@color/card_pressed" />
+                <stroke android:width="1dp" android:color="@color/accent" />
+            </shape>
+        </item>
+        <item>
+            <shape android:shape="rectangle">
+                <corners android:radius="14dp" />
+                <solid android:color="@color/card" />
+                <stroke android:width="1dp" android:color="#2a1c4c" />
+            </shape>
+        </item>
+    </selector>
+</inset>

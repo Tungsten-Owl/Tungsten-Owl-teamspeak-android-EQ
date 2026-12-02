@@ -109,6 +109,27 @@ EQ 与增益是采集链里的双二阶 + 一次乘法，不用 Android `AudioEf
 
 关于 / 免责声明不再作为首屏 gate：入口在连接页底部「关于」，以及房间设置里的「关于」；`AboutActivity` 打开后是带返回按钮的普通页面。
 
+## 说话指示（谁在说话）
+
+三个来源在 `RoomActivity.pollTalking()` 合并，任一命中即算「正在说话」：
+
+| 来源 | 机制 | 覆盖场景 |
+| --- | --- | --- |
+| 下行音频能量 | `VoiceEngine.pump()` 对每个客户端解码后的 20 ms PCM 计算 RMS，> 200 记为说话，450 ms 无新命中自动熄灭 | 所有能听到声音的成员；连续发送模式下的静音帧（Opus DTX/舒适噪声）不会误报 |
+| 服务器广播 | `clientupdated` 里的 `client_flag_talking`（ts3j `ClientProperty.CLIENT_FLAG_TALKING`），在 `Ts3Session.mergeMember` 落到 `MemberInfo.talking` | 与本地解码互相印证；注意 `client_is_talker` 是「讲话者权限」，与说话状态无关，已分开存到 `MemberInfo.talker` |
+| 本机麦克风 | `VoiceEngine.pushPcm()` 对上行 PCM 计算同样的 RMS | 自己的行也会亮；麦克风静音时不参与 |
+
+房间页前台时以 120 ms 轮询合并集合，只有集合发生变化才 `notifyDataSetChanged()`，空闲时零重绘。视觉呈现：头像绿色光环（`talking_ring`）+ 昵称与状态行变绿 + 「说话中」徽章；频道行左侧绿点表示该频道内有人说话；成员页（Members tab）同样有头像与光环，另带「静音」徽章（`client_input_muted`）。扬声器静音时下行不解码，指示随之熄灭——听不到也就无所谓谁在说。
+
+## UI 主题（1.5.1040）
+
+全局换成与启动页同源的深紫罗兰暗色主题（`values/colors.xml`，accent `#b388ff`）：
+
+- **窗口**：`bg_app` 渐变背景；顶栏/底栏用 `bg_top_bar` / `bg_bottom_bar`（渐变 + 1dp 分隔线）；状态栏与导航栏 `#0e0618`。
+- **列表**：频道/成员行改为圆角卡片（`card_row`，inset 实现行间距），ListView 去分隔线；聊天气泡区分收发（`bubble_in` / `bubble_out`），时间与发送者用弱色 span。
+- **控件**：按钮全部胶囊化（`pill_primary` 渐变主按钮 / `pill_neutral` / `pill_danger` / `pill_send`）；输入框圆角井底样式，聚焦时描边点亮（`field_bg`）；TabWidget 重绘为选中紫下划线 + 高亮文字（`tab_bg` + `res/color/tab_text.xml`）。
+- **状态色**：麦克风开 = 绿字，扬声器静音 = 红字；成员离开时整行名字降透明度。
+
 ## 头像：为什么以前只显示一个
 
 TS3 老客户端把头像放在**频道 0 文件区**（`client_flag_avatar` 是 32 位 md5，文件名 `avatar_` + a–p nibble 编码，走 `ftinitdownload` + 文件传输端口）；**TS6 客户端把头像搬到了 myTeamSpeak 云**，`client_flag_avatar` 为 null，只给 `client_myteamspeak_avatar = "<flag>,<https url>"`。所以只读文件区永远只能拿到 TS3 成员那一张 —— 与传输槽位、重试次数无关，文件根本不存在。

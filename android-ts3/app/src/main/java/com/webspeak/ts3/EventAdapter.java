@@ -59,8 +59,8 @@ final class EventAdapter extends BaseAdapter {
         SessionEvent event = rows.get(position);
         TextView line = view.findViewById(R.id.event_line);
         line.setText(time.format(new Date(event.timestamp)) + "  " + event.text);
-        line.setTextColor(Color.parseColor(event.level == SessionEvent.ERROR ? "#ff8a8a"
-                : event.level == SessionEvent.WARNING ? "#ffd28a" : "#8fa1b3"));
+        line.setTextColor(Color.parseColor(event.level == SessionEvent.ERROR ? "#ff8a9a"
+                : event.level == SessionEvent.WARNING ? "#ffd28a" : "#a294c4"));
         return view;
     }
 }

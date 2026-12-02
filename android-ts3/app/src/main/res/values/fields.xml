@@ -3,7 +3,10 @@
     <style name="FieldLabel">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:layout_marginTop">14dp</item>
+        <item name="android:layout_marginBottom">5dp</item>
+        <item name="android:paddingLeft">4dp</item>
+        <item name="android:letterSpacing">0.05</item>
         <item name="android:textColor">@color/muted</item>
         <item name="android:textSize">12sp</item>
     </style>
@@ -11,9 +14,29 @@
     <style name="Field">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:backgroundTint">@color/divider</item>
+        <item name="android:minHeight">46dp</item>
+        <item name="android:background">@drawable/field_bg</item>
+        <item name="android:paddingLeft">13dp</item>
+        <item name="android:paddingRight">13dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
         <item name="android:textColor">@color/text</item>
-        <item name="android:textColorHint">@color/muted</item>
+        <item name="android:textColorHint">#6f6191</item>
+        <item name="android:textCursorDrawable">@null</item>
         <item name="android:textSize">15sp</item>
+    </style>
+
+    <!-- Bottom-bar and toolbar pill buttons. -->
+    <style name="PillButton">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:stateListAnimator">@null</item>
     </style>
 </resources>
