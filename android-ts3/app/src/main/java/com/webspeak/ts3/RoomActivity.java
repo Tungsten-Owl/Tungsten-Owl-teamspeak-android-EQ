@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -44,6 +45,7 @@ import java.util.Set;
 public final class RoomActivity extends BaseActivity {
     private static final int REQUEST_MICROPHONE = 41;
     private static final int REQUEST_NOTIFICATIONS = 42;
+    private static final int REQUEST_BLUETOOTH = 43;
     /** The battery-optimisation prompt is shown at most once per process. */
     private static boolean batteryPromptShown;
 
@@ -109,8 +111,20 @@ public final class RoomActivity extends BaseActivity {
         sounds.setVolume(eventSoundVolume / 100f);
         audio.setNoiseSuppressionEnabled(getSharedPreferences("ts3", MODE_PRIVATE)
                 .getBoolean("noiseSuppression", false));
-        audio.setUseEarpiece(getSharedPreferences("ts3", MODE_PRIVATE)
-                .getBoolean("useEarpiece", true));
+        // Route choice: the legacy "useEarpiece" boolean is only a migration
+        // fallback for installations that predate the two route spinners.
+        int outputRoute = getSharedPreferences("ts3", MODE_PRIVATE).getInt(
+                "audioOutputRoute",
+                getSharedPreferences("ts3", MODE_PRIVATE).getBoolean("useEarpiece", true)
+                        ? AndroidAudioEngine.ROUTE_EARPIECE
+                        : AndroidAudioEngine.ROUTE_SPEAKER);
+        audio.setOutputRoute(outputRoute);
+        audio.setInputRoute(getSharedPreferences("ts3", MODE_PRIVATE).getInt(
+                "audioInputRoute", AndroidAudioEngine.INPUT_AUTO));
+        if (outputRoute >= AndroidAudioEngine.ROUTE_BT_CALL
+                || audio.getInputRoute() == AndroidAudioEngine.INPUT_BT_CALL) {
+            ensureBluetoothPermission();
+        }
         audio.setVoiceOptimization(getSharedPreferences("ts3", MODE_PRIVATE)
                 .getBoolean("voiceOptimization", true));
         audio.setQqVoiceMode(getSharedPreferences("ts3", MODE_PRIVATE)
@@ -1025,10 +1039,29 @@ public final class RoomActivity extends BaseActivity {
         });
         box.addView(eventVolume);
 
-        CheckBox earpiece = new CheckBox(this);
-        earpiece.setText(R.string.use_earpiece);
-        earpiece.setChecked(audio.isUseEarpiece());
-        box.addView(earpiece);
+        TextView outputLabel = new TextView(this);
+        outputLabel.setText(R.string.audio_output);
+        outputLabel.setTextSize(13);
+        box.addView(outputLabel);
+        Spinner outputSpinner = new Spinner(this);
+        ArrayAdapter<CharSequence> outputAdapter = ArrayAdapter.createFromResource(
+                this, R.array.audio_output_options, android.R.layout.simple_spinner_item);
+        outputAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        outputSpinner.setAdapter(outputAdapter);
+        outputSpinner.setSelection(clampRoute(audio.getOutputRoute(), 0, 4));
+        box.addView(outputSpinner);
+
+        TextView inputLabel = new TextView(this);
+        inputLabel.setText(R.string.audio_input);
+        inputLabel.setTextSize(13);
+        box.addView(inputLabel);
+        Spinner inputSpinner = new Spinner(this);
+        ArrayAdapter<CharSequence> inputAdapter = ArrayAdapter.createFromResource(
+                this, R.array.audio_input_options, android.R.layout.simple_spinner_item);
+        inputAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        inputSpinner.setAdapter(inputAdapter);
+        inputSpinner.setSelection(clampRoute(audio.getInputRoute(), 0, 2));
+        box.addView(inputSpinner);
 
         CheckBox voiceOptimization = new CheckBox(this);
         voiceOptimization.setText(R.string.voice_optimization);
@@ -1087,10 +1120,25 @@ public final class RoomActivity extends BaseActivity {
                     audio.setDenoiseModel(selectedModel);
                     audio.setDfnAttenuationDb(dfnAtten.getProgress());
                     audio.setDfnPostFilter(dfnPost.getProgress() / 100f * 0.05f);
-                    boolean routeChanged = audio.isUseEarpiece() != earpiece.isChecked()
+                    int newOutput = outputSpinner.getSelectedItemPosition();
+                    int newInput = inputSpinner.getSelectedItemPosition();
+                    if (newInput == AndroidAudioEngine.INPUT_BT_CALL
+                            && newOutput != AndroidAudioEngine.ROUTE_BT_CALL) {
+                        // The Bluetooth microphone only exists on the SCO link;
+                        // make the shown output match what will actually run.
+                        newOutput = AndroidAudioEngine.ROUTE_BT_CALL;
+                        outputSpinner.setSelection(newOutput);
+                        Toast.makeText(this, R.string.bluetooth_mic_needs_call,
+                                Toast.LENGTH_LONG).show();
+                    }
+                    boolean routeChanged = newOutput != audio.getOutputRoute()
+                            || newInput != audio.getInputRoute()
                             || audio.isVoiceOptimization() != voiceOptimization.isChecked();
                     boolean rawChanged = audio.isRawMicrophone() != rawMicrophone.isChecked();
-                    audio.setUseEarpiece(earpiece.isChecked());
+                    boolean bluetoothRoute = newOutput >= AndroidAudioEngine.ROUTE_BT_CALL
+                            || newInput == AndroidAudioEngine.INPUT_BT_CALL;
+                    audio.setOutputRoute(newOutput);
+                    audio.setInputRoute(newInput);
                     audio.setVoiceOptimization(voiceOptimization.isChecked());
                     audio.setQqVoiceMode(qqVoice.isChecked());
                     audio.setRawMicrophone(rawMicrophone.isChecked());
@@ -1105,11 +1153,13 @@ public final class RoomActivity extends BaseActivity {
                             .putString("denoiseModel", selectedModel)
                             .putInt("dfnAttenDb", dfnAtten.getProgress())
                             .putInt("dfnPostFilter", dfnPost.getProgress())
-                            .putBoolean("useEarpiece", earpiece.isChecked())
+                            .putInt("audioOutputRoute", newOutput)
+                            .putInt("audioInputRoute", newInput)
                             .putBoolean("voiceOptimization", voiceOptimization.isChecked())
                             .putBoolean("qqVoiceMode", qqVoice.isChecked())
                             .putBoolean("rawMicrophone", rawMicrophone.isChecked())
                             .apply();
+                    if (bluetoothRoute) ensureBluetoothPermission();
                     if ((modelChanged || dfnChanged || rawChanged) && microphoneWanted
                             && audio.isMicrophoneRunning()) {
                         audio.stopMicrophone();
@@ -1189,9 +1239,38 @@ public final class RoomActivity extends BaseActivity {
         return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
+    private boolean hasBluetoothPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true;
+        return checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void ensureBluetoothPermission() {
+        if (hasBluetoothPermission()) return;
+        requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, REQUEST_BLUETOOTH);
+    }
+
+    private static int clampRoute(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_BLUETOOTH) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (!granted) {
+                Toast.makeText(this, R.string.bluetooth_denied, Toast.LENGTH_LONG).show();
+            }
+            // Re-open the streams so the newly allowed route is resolved now.
+            audio.restartPlayback();
+            if (microphoneWanted && audio.isMicrophoneRunning()) {
+                audio.stopMicrophone();
+                startMicrophone();
+            }
+            return;
+        }
         if (requestCode == REQUEST_NOTIFICATIONS) {
             if (grantResults.length > 0
                     && grantResults[0] != PackageManager.PERMISSION_GRANTED) {

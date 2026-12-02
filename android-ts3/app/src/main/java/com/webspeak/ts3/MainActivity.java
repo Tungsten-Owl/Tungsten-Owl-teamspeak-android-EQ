@@ -51,14 +51,6 @@ public final class MainActivity extends BaseActivity {
         });
         mainRoot.requestApplyInsets();
 
-        // The notice is a translucent card over this form, so dragging it away
-        // reveals the form that is already drawn behind it. Fresh launch only: a
-        // recreation must not bring the gate back after it was dismissed.
-        if (savedInstanceState == null) {
-            startActivity(new Intent(this, AboutActivity.class)
-                    .putExtra(AboutActivity.EXTRA_GATE, true));
-            overridePendingTransition(0, 0);
-        }
         preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
         session = Ts3App.get().session();
 
@@ -104,6 +96,9 @@ public final class MainActivity extends BaseActivity {
 
         connectButton.setOnClickListener(view -> connect());
         generateButton.setOnClickListener(view -> generateIdentity());
+        TextView aboutEntry = findViewById(R.id.main_about);
+        aboutEntry.setOnClickListener(view -> startActivity(new Intent(this, AboutActivity.class)
+                .putExtra(AboutActivity.EXTRA_GATE, false)));
 
         if (session.isConnected()) {
             startActivity(new Intent(this, RoomActivity.class));

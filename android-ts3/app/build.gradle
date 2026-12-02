@@ -85,7 +85,9 @@ dependencies {
     // ONNX Runtime for the MIT lightweight-denoise-48k model. Pure Java API: the
     // AAR brings its own JNI libraries, so no NDK target is needed here. The
     // model file itself is not committed; see src/main/assets/models/README.md.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+    // 1.23.2 is the first line whose AAR ships 16 KB-aligned libonnxruntime.so
+    // and libonnxruntime4j_jni.so (Android 16 page-size requirement).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
 }
 
 // ── DeepFilterNet3 native library ─────────────────────────────────────────────

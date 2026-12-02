@@ -41,6 +41,22 @@
     <string name="event_sound_volume">Prompt volume: %1$d%%</string>
     <string name="noise_suppression">Enable AI denoising (master)</string>
     <string name="use_earpiece">Use earpiece (off uses speaker)</string>
+    <string name="audio_output">Audio output</string>
+    <string name="audio_input">Microphone input</string>
+    <string-array name="audio_output_options">
+        <item>Automatic (prefer Bluetooth)</item>
+        <item>Phone earpiece</item>
+        <item>Phone speaker</item>
+        <item>Bluetooth headset · call (SCO)</item>
+        <item>Bluetooth headset · media (A2DP)</item>
+    </string-array>
+    <string-array name="audio_input_options">
+        <item>Automatic</item>
+        <item>Phone microphone</item>
+        <item>Bluetooth headset microphone · call (SCO)</item>
+    </string-array>
+    <string name="bluetooth_denied">Bluetooth permission was denied, so Bluetooth routes are unavailable. Allow “Nearby devices” in system settings.</string>
+    <string name="bluetooth_mic_needs_call">The Bluetooth microphone only exists on the call (SCO) link, so output was switched to Bluetooth call.</string>
     <string name="voice_optimization">Voice optimization (clarity)</string>
     <string name="chat_you">You</string>
     <string name="chat_private">[private]</string>
@@ -104,6 +120,7 @@
     <string name="notification_denied">Notification permission denied; the background connection notice stays hidden</string>
 
     <string name="about">About</string>
+    <string name="splash_loading">Loading…</string>
     <string name="about_back">Back</string>
     <string name="about_hint">←　Swipe left to connect</string>
     <string name="about_body"><![CDATA[

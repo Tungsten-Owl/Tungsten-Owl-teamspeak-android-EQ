@@ -64,6 +64,22 @@
     <string name="speaker_off">已静音</string>
     <string name="speaker_on">声音开</string>
     <string name="use_earpiece">使用听筒（关闭则用扬声器）</string>
+    <string name="audio_output">音频输出</string>
+    <string name="audio_input">麦克风输入</string>
+    <string-array name="audio_output_options">
+        <item>自动（优先蓝牙）</item>
+        <item>手机听筒</item>
+        <item>手机扬声器</item>
+        <item>蓝牙耳机 · 通话（SCO）</item>
+        <item>蓝牙耳机 · 媒体（A2DP）</item>
+    </string-array>
+    <string-array name="audio_input_options">
+        <item>自动</item>
+        <item>手机麦克风</item>
+        <item>蓝牙耳机麦克风 · 通话（SCO）</item>
+    </string-array>
+    <string name="bluetooth_denied">未授予蓝牙权限，无法使用蓝牙耳机路由；请在系统设置中允许“附近的设备”</string>
+    <string name="bluetooth_mic_needs_call">蓝牙麦克风只存在于通话（SCO）链路，输出已切换为“蓝牙耳机 · 通话”</string>
     <string name="voice_optimization">人声优化（清晰度增强）</string>
     <string name="rnnoise_strength">RNNoise 强度：%1$d%%</string>
     <string name="mic_gain">麦克风音量：%1$d%%</string>
@@ -104,6 +120,7 @@
     <string name="notification_denied">未授予通知权限，后台连接的通知将不可见</string>
 
     <string name="about">关于</string>
+    <string name="splash_loading">正在载入…</string>
     <string name="about_back">返回</string>
     <string name="about_hint">←　向左滑动，开始连接</string>
     <string name="about_body"><![CDATA[

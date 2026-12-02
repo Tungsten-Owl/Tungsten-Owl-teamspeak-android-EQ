@@ -87,6 +87,28 @@ EQ 与增益是采集链里的双二阶 + 一次乘法，不用 Android `AudioEf
 | lightweight-denoise-48k | ONNX Runtime，MIT | 权重 `lightweight-denoise-48k.onnx` 已随仓库提供，存在时成为默认 |
 | DFSMN 48k causal | ONNX，需自行导出 | 权重不入库，见[模型说明](app/src/main/assets/models/README.md) |
 
+> Android 16 的 16 KB 页对齐：ONNX Runtime 自 **1.23.2** 起两个 JNI 库都是 `p_align=0x4000`；本项目的 `libts3rnnoise.so`（NDK 30 CMake）与 `libts3dfn.so`（Rust + NDK 30）同样是 16 KB 对齐，APK 用 `zipalign -c -P 16` 校验通过（`extractNativeLibs=false`，so 以 Stored 方式 16 KB 对齐打包）。低版本 ONNX Runtime（≤1.21.0）会把整个 APK 判为 4 KB 对齐并弹「Android 应用兼容性」提示。
+
+### 蓝牙耳机：通话（SCO）与媒体（A2DP）双通道
+
+设置里的「音频输出 / 麦克风输入」是两个独立下拉框，对应 `AndroidAudioEngine` 的 `ROUTE_*` / `INPUT_*`：
+
+| 输出 | 平台路由 | 说明 |
+| --- | --- | --- |
+| 自动（优先蓝牙） | 有 SCO 走通话；否则有 A2DP/LE 走媒体；再否则听筒 | 默认听筒，行为与旧版一致 |
+| 手机听筒 | `MODE_NORMAL` + 媒体 usage + preferred earpiece | 48 kHz |
+| 手机扬声器 | `MODE_IN_COMMUNICATION` + communication device speaker | 走平台 AEC |
+| 蓝牙耳机 · 通话（SCO） | `MODE_IN_COMMUNICATION` + `setCommunicationDevice(SCO)` | 上下行都走耳机：麦克风按 16 kHz 采集后上采样到 48 kHz，播放交系统降到 SCO 速率 |
+| 蓝牙耳机 · 媒体（A2DP） | `MODE_NORMAL` + 媒体 usage + preferred A2DP/LE 设备 | 高音质仅下行，麦克风用手机 |
+
+输入：自动 / 手机麦克风 / 蓝牙耳机麦克风（通话）。蓝牙麦克风只存在于 SCO 链路上，所以「蓝牙麦克风 + 媒体输出」保存时会被提升为通话链路并提示；A2DP 输出则固定配手机麦克风，避免开启录音时触发 SCO 把媒体踢掉。Android 12+ 需要 `BLUETOOTH_CONNECT` 运行时权限（「附近的设备」），没有权限时自动回退到手机听筒/麦克风。注意：SCO 输出时输入也可能被平台强制到耳机麦克风（communication device 优先于 preferred device），要稳定的双向蓝牙请把输入也选「蓝牙麦克风（通话）」。插入或拔出耳机时 `AudioDeviceCallback` 会重解析路由并重建音频流；Android 11 及以下走 `startBluetoothSco()` 兼容路径。
+
+## 启动页与关于页
+
+启动入口是 `SplashActivity`：紫罗兰渐变背景 + 角色插画淡入/轻微呼吸 + 旋转细环 + 不确定进度条，约 1.9 秒后淡入连接页（`MainActivity`）。启动页只负责遮住首帧，不做网络等待。
+
+关于 / 免责声明不再作为首屏 gate：入口在连接页底部「关于」，以及房间设置里的「关于」；`AboutActivity` 打开后是带返回按钮的普通页面。
+
 ## 头像：为什么以前只显示一个
 
 TS3 老客户端把头像放在**频道 0 文件区**（`client_flag_avatar` 是 32 位 md5，文件名 `avatar_` + a–p nibble 编码，走 `ftinitdownload` + 文件传输端口）；**TS6 客户端把头像搬到了 myTeamSpeak 云**，`client_flag_avatar` 为 null，只给 `client_myteamspeak_avatar = "<flag>,<https url>"`。所以只读文件区永远只能拿到 TS3 成员那一张 —— 与传输槽位、重试次数无关，文件根本不存在。

@@ -55,6 +55,7 @@ tools/dev_adb.sh shot C:/tmp/s.png  # 一步截图拉取
 | 降噪 | RNNoise 0.2（C/JNI，内置权重）、DeepFilterNet3（Rust）、lightweight-denoise-48k（ONNX，权重随仓库）、DFSMN（权重需自备）；默认关闭，单一主开关 |
 | 界面 | 频道树、成员与头像、频道 / 服务器 / 私聊、事件日志、中英文切换、进出提示音 |
 | 后台 | 常驻通知（静音 / 断开）、熄屏不断线、网络切换即重试、后台重连自动重建采集与播放 |
+| 音频路由 | 蓝牙耳机通话（SCO）/ 媒体（A2DP·LE）双通道，输出与麦克风可分开选择；说话走 SCO，听歌走 A2DP |
 
 ## 验证状态
 

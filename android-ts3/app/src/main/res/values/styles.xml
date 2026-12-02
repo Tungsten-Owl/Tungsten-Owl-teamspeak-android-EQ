@@ -11,6 +11,15 @@
         <item name="android:navigationBarColor">@color/background</item>
     </style>
 
+    <!-- Launch screen: the artwork is animated in SplashActivity, this theme only
+         makes the window that appears before it match the same gradient. -->
+    <style name="SplashTheme" parent="AppTheme">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:statusBarColor">@color/splash_top</item>
+        <item name="android:navigationBarColor">@color/splash_bottom</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
     <!-- The notice is drawn as a card over the connection form, so dragging it
          away reveals the form underneath instead of a blank window. -->
     <style name="AboutTheme" parent="AppTheme">
