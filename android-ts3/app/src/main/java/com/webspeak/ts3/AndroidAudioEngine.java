@@ -102,21 +102,9 @@ public final class AndroidAudioEngine implements PcmSink {
     private AcousticEchoCanceler echoCanceler;
     private NoiseSuppressor noiseSuppressor;
     public static final String MODEL_RNNOISE = "rnnoise";
-    public static final String MODEL_DEEPFILTER = "deepfilternet3";
-    /** a2heng/lightweight-denoise-48k, MIT, run through ONNX Runtime. */
-    public static final String MODEL_PUREVOX = "lightweight";
-    /** Alibaba DFSMN ans 48 kHz causal, exported by DakeQQ/Audio-Denoiser-ONNX. */
-    public static final String MODEL_DFSMN = "dfsmn";
 
     private Rnnoise denoiser;
-    private DeepFilterNet deepFilterNet;
-    private PureVoxDenoiser pureVox;
-    private boolean pureVoxUnavailable;
-    private DfsmnDenoiser dfsmn;
-    private boolean dfsmnUnavailable;
     private volatile String denoiseModel = MODEL_RNNOISE;
-    private volatile float dfnAttenuationDb = 30f;
-    private volatile float dfnPostFilter;
     private volatile float rnnoiseWet = 1f;
     private volatile float rnnoiseGate;
     private volatile boolean noiseSuppressionEnabled;
@@ -805,20 +793,6 @@ public final class AndroidAudioEngine implements PcmSink {
             denoiser.close();
             denoiser = null;
         }
-        if (deepFilterNet != null) {
-            deepFilterNet.close();
-            deepFilterNet = null;
-        }
-        // The ONNX session owns a native handle; release it with the encoder
-        // thread stopped so no hop can be in flight.
-        if (pureVox != null) {
-            pureVox.close();
-            pureVox = null;
-        }
-        if (dfsmn != null) {
-            dfsmn.close();
-            dfsmn = null;
-        }
     }
 
     private void encoderLoop() {
@@ -862,57 +836,6 @@ public final class AndroidAudioEngine implements PcmSink {
         // Always on: wind and rumble are not an optional "clarity" feature, and
         // a gust that reaches the encoder also pumps every later stage.
         windSuppress(samples, length);
-        if (noiseSuppressionEnabled && MODEL_PUREVOX.equals(denoiseModel)) {
-            // Creating the ONNX Runtime session reads a ~10 MB model, so it is
-            // done on the encoder thread at the first hop instead of on the UI
-            // thread. A failure leaves the lighter denoisers in charge.
-            if (pureVox == null && !pureVoxUnavailable) {
-                try {
-                    pureVox = PureVoxDenoiser.load(appContext);
-                } catch (Throwable error) {
-                    pureVoxUnavailable = true;
-                }
-            }
-            if (pureVox != null) {
-                pureVox.process(samples, length);
-                postProcessMicrophone(samples, length);
-                return;
-            }
-        }
-        if (noiseSuppressionEnabled && MODEL_DFSMN.equals(denoiseModel)) {
-            // A causal 48 kHz model: the driver slides a window over the last
-            // few hops and keeps the hop that has the full window as history.
-            if (dfsmn == null && !dfsmnUnavailable) {
-                try {
-                    dfsmn = DfsmnDenoiser.load(appContext);
-                } catch (Throwable error) {
-                    dfsmnUnavailable = true;
-                }
-            }
-            if (dfsmn != null) {
-                dfsmn.process(samples, length);
-                postProcessMicrophone(samples, length);
-                return;
-            }
-        }
-        if (noiseSuppressionEnabled
-                && MODEL_DEEPFILTER.equals(denoiseModel)
-                && DeepFilterNet.isAvailable()) {
-            if (deepFilterNet == null) {
-                DeepFilterNet created = new DeepFilterNet();
-                created.setAttenuationLimit(dfnAttenuationDb);
-                created.setPostFilter(dfnPostFilter);
-                deepFilterNet = created;
-                android.util.Log.i("Ts3Dfn", created.handleAvailable()
-                        ? "DeepFilterNet3 active (atten " + dfnAttenuationDb + " dB)"
-                        : "DeepFilterNet3 unavailable on this ABI, using RNNoise");
-            }
-            if (deepFilterNet.handleAvailable()) {
-                deepFilterNet.process(samples, length);
-                postProcessMicrophone(samples, length);
-                return;
-            }
-        }
         if (noiseSuppressionEnabled && Rnnoise.isAvailable()) {
             if (denoiser == null) denoiser = new Rnnoise();
             if (denoiser.handleAvailable()) {
@@ -1154,30 +1077,12 @@ public final class AndroidAudioEngine implements PcmSink {
     }
 
     public void setDenoiseModel(String model) {
-        if (MODEL_DEEPFILTER.equals(model)) denoiseModel = MODEL_DEEPFILTER;
-        else if (MODEL_PUREVOX.equals(model)) denoiseModel = MODEL_PUREVOX;
-        else if (MODEL_DFSMN.equals(model)) denoiseModel = MODEL_DFSMN;
-        else denoiseModel = MODEL_RNNOISE;
+        // RNNoise is the only bundled model.
+        denoiseModel = MODEL_RNNOISE;
     }
 
     public String getDenoiseModel() {
         return denoiseModel;
-    }
-
-    public void setDfnAttenuationDb(float db) {
-        dfnAttenuationDb = Math.max(0f, Math.min(100f, db));
-    }
-
-    public float getDfnAttenuationDb() {
-        return dfnAttenuationDb;
-    }
-
-    public void setDfnPostFilter(float beta) {
-        dfnPostFilter = Math.max(0f, Math.min(0.05f, beta));
-    }
-
-    public float getDfnPostFilter() {
-        return dfnPostFilter;
     }
 
     /**

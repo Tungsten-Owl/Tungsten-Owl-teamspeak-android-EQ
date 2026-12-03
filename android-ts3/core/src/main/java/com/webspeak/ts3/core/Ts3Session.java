@@ -36,8 +36,10 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -119,6 +121,10 @@ public final class Ts3Session {
          *                     channel
          */
         default void onMemberLeft(MemberInfo member, boolean disconnected) {
+        }
+
+        /** Someone poked this client. */
+        default void onPoke(String invoker, String message) {
         }
     }
 
@@ -716,6 +722,125 @@ public final class Ts3Session {
     }
 
     /**
+     * Uploads this client's avatar through channel 0's file area and sets
+     * {@code client_flag_avatar} to its MD5, which is what makes other clients
+     * refresh the picture.
+     *
+     * <p>TeamSpeak stores the file under a name derived from the uploader's UID,
+     * but the upload is negotiated under {@code avatar_<md5>}; the server needs
+     * the MD5 name to accept the transfer. The size limit is the server's
+     * {@code i_client_max_avatar_filesize} (200000 bytes by default).
+     *
+     * @return the lower-case MD5 hex of the uploaded bytes
+     */
+    public String uploadAvatar(byte[] data) throws Exception {
+        if (data == null || data.length == 0) {
+            throw new IllegalArgumentException("avatar is empty");
+        }
+        if (data.length > 200_000) {
+            throw new IllegalArgumentException("avatar is larger than 200000 bytes");
+        }
+        String md5 = md5Hex(data);
+        LocalTeamspeakClientSocket socket = requireClient();
+        Command command = new SingleCommand("ftinitupload", ProtocolRole.CLIENT);
+        int transferId = (int) (System.nanoTime() & 0xFFFF);
+        if (transferId <= 0) transferId = 1;
+        command.add(new CommandSingleParameter("clientftfid", Integer.toString(transferId)));
+        command.add(new CommandSingleParameter("cid", "0"));
+        command.add(new CommandSingleParameter("name", "/avatar_" + md5));
+        command.add(new CommandSingleParameter("cpw", ""));
+        command.add(new CommandSingleParameter("size", Integer.toString(data.length)));
+        command.add(new CommandSingleParameter("overwrite", "1"));
+        command.add(new CommandSingleParameter("resume", "0"));
+        command.add(new CommandSingleParameter("proto", "0"));
+
+        SingleCommand row = null;
+        for (SingleCommand candidate : socket.executeCommand(command).get(10_000L)) {
+            row = candidate;
+            break;
+        }
+        if (row == null || !row.toMap().containsKey("ftkey")) {
+            SingleCommand notification = socket.awaitFileTransferStart(transferId, 8_000L);
+            if (notification != null) row = notification;
+        }
+        if (row == null) {
+            throw new IOException("server did not start the avatar upload");
+        }
+        Map<String, String> result = row.toMap();
+        String status = result.get("status");
+        if (status != null && !status.isEmpty() && !"0".equals(status)) {
+            throw new IOException("server refused the avatar upload (status " + status + ")");
+        }
+        String key = result.get("ftkey");
+        if (key == null || key.isEmpty()) {
+            throw new IOException("server returned no transfer key for the avatar upload");
+        }
+        String host = result.get("ip");
+        if (host == null || host.isEmpty() || "0.0.0.0".equals(host)) {
+            host = config == null ? "" : config.host;
+        }
+        int port;
+        try {
+            port = Integer.parseInt(result.getOrDefault("port", "30033"));
+        } catch (NumberFormatException error) {
+            port = 30033;
+        }
+        if (port < 1 || port > 65535) {
+            throw new IOException("invalid file transfer port " + port);
+        }
+
+        try (Socket transfer = new Socket()) {
+            transfer.connect(new InetSocketAddress(host, port), 8_000);
+            transfer.setSoTimeout(10_000);
+            OutputStream output = transfer.getOutputStream();
+            output.write(key.getBytes(StandardCharsets.US_ASCII));
+            output.write(data);
+            output.flush();
+            // The server closes the socket once it has the whole file; a read
+            // timeout is harmless because every byte was already written.
+            try {
+                InputStream input = transfer.getInputStream();
+                byte[] skip = new byte[1024];
+                while (input.read(skip) != -1) {
+                    // Drain the transfer acknowledgement.
+                }
+            } catch (SocketTimeoutException ignored) {
+                // Uploaded bytes are complete; the server may keep the socket.
+            }
+        }
+        try {
+            Thread.sleep(TRANSFER_SETTLE_MS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+
+        Command update = new SingleCommand("clientupdate", ProtocolRole.CLIENT);
+        update.add(new CommandSingleParameter("client_flag_avatar", md5));
+        socket.executeCommand(update).complete();
+
+        synchronized (lock) {
+            MemberInfo self = members.get(selfId);
+            if (self != null) {
+                self.avatarKey = md5;
+                self.avatarHash = md5;
+                self.avatarUrl = "";
+            }
+        }
+        return md5;
+    }
+
+    private static String md5Hex(byte[] data) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("MD5");
+        byte[] hash = digest.digest(data);
+        StringBuilder builder = new StringBuilder(hash.length * 2);
+        for (byte value : hash) {
+            builder.append(Character.forDigit((value >> 4) & 0x0F, 16));
+            builder.append(Character.forDigit(value & 0x0F, 16));
+        }
+        return builder.toString();
+    }
+
+    /**
      * Downloads a member's myTeamSpeak avatar from the URL the server advertises.
      *
      * <p>TeamSpeak 6 clients no longer put their picture in channel 0's file area;
@@ -1027,7 +1152,7 @@ public final class Ts3Session {
                 // field to read instead of guessing.
                 if (!fieldsReported && !map.containsKey("client_flag_avatar")) {
                     fieldsReported = true;
-                    postEvent(SessionEvent.INFO, "clientinfo 无 client_flag_avatar，"
+                    postEvent(SessionEvent.INFO, "clientinfo has no client_flag_avatar; "
                             + describeAvatarFields(map));
                 }
                 synchronized (lock) {
@@ -1055,8 +1180,8 @@ public final class Ts3Session {
             }
         }
         return fields.length() == 0
-                ? "且无 avatar/icon/badge 字段（头像可能只存在于 myTeamSpeak 云端）"
-                : "相关字段：" + fields;
+                ? "no avatar/icon/badge fields either (the avatar may live only in the myTeamSpeak cloud)"
+                : "fields: " + fields;
     }
 
     private void addChat(ChatMessage message) {
@@ -1116,6 +1241,13 @@ public final class Ts3Session {
         final Listener current = listener;
         if (current != null) {
             callbackExecutor.execute(() -> current.onMemberJoined(member));
+        }
+    }
+
+    private void firePoke(String invoker, String message) {
+        final Listener current = listener;
+        if (current != null) {
+            callbackExecutor.execute(() -> current.onPoke(invoker, message));
         }
     }
 
@@ -1356,6 +1488,7 @@ public final class Ts3Session {
             String invoker = strOf(map, "invokername", event.getInvokerName());
             String message = strOf(map, "msg", "");
             postEvent(SessionEvent.WARNING, invoker + " poked you: " + message);
+            firePoke(invoker, message);
         }
 
         @Override

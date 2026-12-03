@@ -108,7 +108,7 @@ final class AvatarRepository {
         if (!canDownload && reported.add(cacheKey)) {
             Log.d(TAG, "no avatar target for " + name + " (no UID, no marker)");
             session.postDiagnostic(SessionEvent.INFO,
-                    "头像缺失：" + name + "（无 UID，无法定位头像文件）");
+                    context.getString(R.string.avatar_missing, name));
         }
         // A single refused or timed-out transfer used to be final: that member
         // then showed initials for the rest of the session while the first one
@@ -158,8 +158,11 @@ final class AvatarRepository {
                     Log.w(TAG, "avatar failed for " + targetName
                             + " (attempt " + attempt + "/" + limit + ")");
                     session.postDiagnostic(SessionEvent.WARNING,
-                            "头像下载失败：" + targetName + "（第 " + attempt + "/" + limit + " 次"
-                                    + (attempt < limit ? "，将重试）" : "，已放弃）"));
+                            attempt < limit
+                                    ? context.getString(R.string.avatar_download_failed,
+                                            targetName, attempt, limit)
+                                    : context.getString(R.string.avatar_download_failed_final,
+                                            targetName));
                     if (attempt < limit) {
                         main.postDelayed(() -> {
                             Runnable callback = onLoaded;
@@ -229,12 +232,24 @@ final class AvatarRepository {
         paint.setTypeface(Typeface.DEFAULT_BOLD);
         paint.setTextSize(size * 0.44f);
         paint.setTextAlign(Paint.Align.CENTER);
-        String letter = name == null || name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
+        // Client tags such as [Android] are not part of the name the user chose;
+        // the initials avatar must start at the first real character.
+        String displayName = Names.withoutTag(name);
+        String letter = displayName.isEmpty() ? "?" : displayName.substring(0, 1).toUpperCase();
         Paint.FontMetrics metrics = paint.getFontMetrics();
         float baseline = size / 2f - (metrics.ascent + metrics.descent) / 2f;
         canvas.drawText(letter, size / 2f, baseline, paint);
         images.put(key, bitmap);
         return bitmap;
+    }
+
+    /** Drops cached bitmaps for one UID, e.g. after that client uploads a new avatar. */
+    void invalidate(String uid) {
+        if (uid == null || uid.isEmpty()) return;
+        String prefix = "a:" + uid + ":";
+        images.keySet().removeIf(key -> key.startsWith(prefix) || key.equals("f:" + uid));
+        failures.keySet().removeIf(key -> key.startsWith(prefix));
+        reported.removeIf(key -> key.startsWith(prefix));
     }
 
     void close() {

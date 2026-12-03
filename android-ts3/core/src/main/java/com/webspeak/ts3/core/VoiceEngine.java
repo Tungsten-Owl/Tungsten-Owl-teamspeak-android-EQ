@@ -48,6 +48,11 @@ public final class VoiceEngine {
     private boolean microphoneMuted;
     private volatile boolean speakerMuted = true;
     private float volume = 1.0f;
+    /** Per-client listening gain, keyed by the client id of this session. */
+    private final Map<Integer, Float> clientVolumes = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Clients muted only on this device; server-side mute flags are separate. */
+    private final java.util.Set<Integer> clientMutes =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
     private volatile boolean closed = true;
     private volatile int networkRttMs;
     private volatile int networkJitterMs;
@@ -310,6 +315,16 @@ public final class VoiceEngine {
         if (applicationChanged) encoder = null;
     }
 
+    /** Latest measured round-trip time in milliseconds (0 until the first PONG). */
+    public int getNetworkRttMs() {
+        return networkRttMs;
+    }
+
+    /** Latest measured jitter in milliseconds (0 until the first PONG). */
+    public int getNetworkJitterMs() {
+        return networkJitterMs;
+    }
+
     public int getChannelCodec() {
         return channelCodec;
     }
@@ -414,7 +429,7 @@ public final class VoiceEngine {
                     talkTimes.put(output.clientId, now);
                 }
             }
-            float gain = volume;
+            float gain = volume * clientGain(output.clientId);
             if (gain != 1.0f) {
                 for (int i = 0; i < output.pcm.length; i++) {
                     int value = (int) (output.pcm[i] * gain);
@@ -493,6 +508,33 @@ public final class VoiceEngine {
 
     public synchronized void setVolume(float volume) {
         this.volume = Math.max(0f, Math.min(2f, volume));
+    }
+
+    /** Per-client volume multiplier (0..2). Missing entries mean 1.0. */
+    public void setClientVolume(int clientId, float gain) {
+        float clamped = Math.max(0f, Math.min(2f, gain));
+        if (Math.abs(clamped - 1f) < 0.001f) clientVolumes.remove(clientId);
+        else clientVolumes.put(clientId, clamped);
+    }
+
+    public float getClientVolume(int clientId) {
+        Float value = clientVolumes.get(clientId);
+        return value == null ? 1f : value;
+    }
+
+    /** Locally mutes one speaker without changing the server's mute state. */
+    public void setClientMuted(int clientId, boolean muted) {
+        if (muted) clientMutes.add(clientId);
+        else clientMutes.remove(clientId);
+    }
+
+    public boolean isClientMuted(int clientId) {
+        return clientMutes.contains(clientId);
+    }
+
+    private float clientGain(int clientId) {
+        if (clientMutes.contains(clientId)) return 0f;
+        return getClientVolume(clientId);
     }
 
     private static final class Output {

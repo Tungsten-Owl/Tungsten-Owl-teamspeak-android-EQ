@@ -15,8 +15,10 @@ import com.webspeak.ts3.core.MemberInfo;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** Channel tree with each channel's members and avatars nested underneath. */
@@ -28,11 +30,13 @@ final class ChannelAdapter extends BaseAdapter {
     private final Context context;
     private final AvatarRepository avatars;
     private final List<ChannelRow> rows = new ArrayList<>();
+    private final Map<Integer, Integer> channelNumbers = new HashMap<>();
     /** Client ids that are currently transmitting voice. */
     private Set<Integer> talking = Collections.emptySet();
     /** Channels with at least one talking member, derived from {@link #rows}. */
     private final Set<Integer> activeChannels = new HashSet<>();
     private int selfId;
+    private int currentChannelId;
 
     ChannelAdapter(Context context, AvatarRepository avatars) {
         this.context = context;
@@ -43,12 +47,25 @@ final class ChannelAdapter extends BaseAdapter {
     void setRows(List<ChannelRow> newRows) {
         rows.clear();
         rows.addAll(newRows);
+        channelNumbers.clear();
+        int number = 0;
+        for (ChannelRow row : rows) {
+            if (!row.isMember() && !row.channel.isSpacer()) {
+                channelNumbers.put(row.channel.id, ++number);
+            }
+        }
         rebuildActiveChannels();
         notifyDataSetChanged();
     }
 
     void setSelfId(int selfId) {
         this.selfId = selfId;
+    }
+
+    void setCurrentChannel(int channelId) {
+        if (currentChannelId == channelId) return;
+        currentChannelId = channelId;
+        notifyDataSetChanged();
     }
 
     /**
@@ -107,26 +124,63 @@ final class ChannelAdapter extends BaseAdapter {
     private View channelView(ChannelRow row, View convertView, ViewGroup parent) {
         View view = convertView;
         if (view == null) view = inflater.inflate(R.layout.row_channel, parent, false);
+        TextView index = view.findViewById(R.id.channel_index);
         TextView name = view.findViewById(R.id.channel_name);
+        TextView detail = view.findViewById(R.id.channel_detail);
         TextView meta = view.findViewById(R.id.channel_meta);
         View dot = view.findViewById(R.id.channel_dot);
-        String raw = row.channel.name.isEmpty() ? ("#" + row.channel.id) : row.channel.name;
+
         boolean spacer = row.channel.isSpacer();
-        if (row.channel.password) raw = "🔒 " + raw;
-        if (row.channel.isDefault && !spacer) raw = "* " + raw;
+        boolean isCurrent = row.channel.id == currentChannelId;
+        boolean active = activeChannels.contains(row.channel.id);
+
+        Integer number = channelNumbers.get(row.channel.id);
+        index.setText(number == null ? "—" : String.format(java.util.Locale.ROOT, "%02d", number));
+        index.setTextColor(context.getColor(isCurrent ? R.color.accent : R.color.muted_2));
+
+        String raw = row.channel.name.isEmpty() ? ("#" + row.channel.id) : row.channel.name;
         CharSequence formatted = ChannelNameFormatter.format(raw, row.depth);
         name.setText(formatted);
-        name.setTextColor(context.getColor(spacer ? R.color.muted : R.color.text));
+        name.setTextColor(context.getColor(spacer ? R.color.muted
+                : isCurrent ? R.color.accent : R.color.text));
         name.setMovementMethod(hasLink(formatted) ? LinkMovementMethod.getInstance() : null);
-        // Green dot: somebody inside this channel is talking right now.
-        dot.setVisibility(activeChannels.contains(row.channel.id)
-                ? View.VISIBLE : View.INVISIBLE);
+
+        // Green/acid bar: somebody inside this channel is talking right now.
+        dot.setVisibility(active && !spacer ? View.VISIBLE : View.INVISIBLE);
+
+        StringBuilder subtitle = new StringBuilder();
+        if (!spacer) {
+            int count = row.channel.memberCount;
+            if (row.channel.maxClients > 0) {
+                subtitle.append(context.getString(R.string.channel_people_max_format,
+                        count, row.channel.maxClients));
+            } else if (count > 0) {
+                subtitle.append(context.getString(R.string.channel_people_format, count));
+            }
+            if (row.channel.password) {
+                if (subtitle.length() > 0) subtitle.append(" · ");
+                subtitle.append(context.getString(R.string.channel_locked));
+            }
+            if (row.channel.isDefault) {
+                if (subtitle.length() > 0) subtitle.append(" · ");
+                subtitle.append(context.getString(R.string.channel_default));
+            }
+            if (active) {
+                if (subtitle.length() > 0) subtitle.append(" · ");
+                subtitle.append(context.getString(R.string.channel_active));
+            }
+        }
+        detail.setText(subtitle);
+        detail.setVisibility(subtitle.length() == 0 ? View.GONE : View.VISIBLE);
+
         if (spacer || row.channel.memberCount <= 0) {
             meta.setVisibility(View.GONE);
         } else {
             meta.setVisibility(View.VISIBLE);
             meta.setText(String.valueOf(row.channel.memberCount));
+            meta.setTextColor(context.getColor(isCurrent ? R.color.accent : R.color.muted));
         }
+        view.setSelected(isCurrent);
         return view;
     }
 
@@ -150,15 +204,15 @@ final class ChannelAdapter extends BaseAdapter {
 
         name.setText(member.nickname.isEmpty()
                 ? context.getString(R.string.client_fallback, member.id) : member.nickname);
-        name.setTextColor(context.getColor(isTalking ? R.color.talking : R.color.text));
+        name.setTextColor(context.getColor(isTalking ? R.color.accent : R.color.text));
         name.setAlpha(member.away ? 0.55f : 1f);
 
         if (isTalking) {
             meta.setText(R.string.member_talking);
-            meta.setTextColor(context.getColor(R.color.talking));
+            meta.setTextColor(context.getColor(R.color.accent));
         } else {
             meta.setText(member.away ? R.string.member_away : R.string.member_online);
-            meta.setTextColor(context.getColor(R.color.muted));
+            meta.setTextColor(context.getColor(R.color.muted_2));
         }
 
         boolean micMuted = member.inputMuted;

@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- App-wide backdrop: a very subtle top-to-bottom violet wash. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <gradient
-        android:angle="270"
-        android:startColor="#180d2c"
-        android:endColor="#100720"
-        android:type="linear" />
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#0A0D08" android:endColor="#070906" android:type="linear" />
+        </shape>
+    </item>
+    <item android:gravity="top" android:height="180dp">
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#10C6FF3D" android:endColor="#00C6FF3D" android:type="linear" />
+        </shape>
+    </item>
+</layer-list>

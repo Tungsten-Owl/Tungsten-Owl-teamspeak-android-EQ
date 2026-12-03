@@ -23,8 +23,13 @@ final class MemberAdapter extends BaseAdapter {
     private final LayoutInflater inflater;
     private final Context context;
     private final AvatarRepository avatars;
+    private final List<MemberInfo> all = new ArrayList<>();
     private final List<MemberInfo> rows = new ArrayList<>();
     private final Map<Integer, String> channelNames = new HashMap<>();
+    static final int FILTER_ALL = 0;
+    static final int FILTER_TALKING = 1;
+    static final int FILTER_MUTED = 2;
+    private int filter = FILTER_ALL;
     /** Client ids that are currently transmitting voice. */
     private Set<Integer> talking = Collections.emptySet();
     private int selfId;
@@ -36,22 +41,40 @@ final class MemberAdapter extends BaseAdapter {
     }
 
     void setData(List<MemberInfo> members, List<ChannelInfo> channels, int selfId) {
-        rows.clear();
-        rows.addAll(members);
+        all.clear();
+        all.addAll(members);
         channelNames.clear();
         for (ChannelInfo channel : channels) channelNames.put(channel.id, channel.name);
         this.selfId = selfId;
-        rows.sort((left, right) -> {
-            int channel = Integer.compare(left.channelId, right.channelId);
-            return channel != 0 ? channel : left.nickname.compareToIgnoreCase(right.nickname);
-        });
+        applyFilter();
         notifyDataSetChanged();
     }
 
     /** Updates the speaking indicator; see {@link ChannelAdapter#setTalking}. */
     void setTalking(Set<Integer> talkingIds) {
         talking = talkingIds == null ? Collections.<Integer>emptySet() : talkingIds;
+        applyFilter();
         notifyDataSetChanged();
+    }
+
+    void setFilter(int mode) {
+        if (filter == mode) return;
+        filter = mode;
+        applyFilter();
+        notifyDataSetChanged();
+    }
+
+    private void applyFilter() {
+        rows.clear();
+        for (MemberInfo member : all) {
+            if (filter == FILTER_TALKING && !talking.contains(member.id)) continue;
+            if (filter == FILTER_MUTED && !member.inputMuted) continue;
+            rows.add(member);
+        }
+        rows.sort((left, right) -> {
+            int channel = Integer.compare(left.channelId, right.channelId);
+            return channel != 0 ? channel : left.nickname.compareToIgnoreCase(right.nickname);
+        });
     }
 
     @Override
@@ -74,6 +97,7 @@ final class MemberAdapter extends BaseAdapter {
         View view = convertView;
         if (view == null) view = inflater.inflate(R.layout.row_member, parent, false);
         MemberInfo member = rows.get(position);
+        TextView index = view.findViewById(R.id.member_index);
         ImageView avatar = view.findViewById(R.id.member_avatar);
         View ring = view.findViewById(R.id.member_avatar_ring);
         TextView name = view.findViewById(R.id.member_name);
@@ -82,6 +106,7 @@ final class MemberAdapter extends BaseAdapter {
         TextView talkingBadge = view.findViewById(R.id.member_talking);
         TextView mutedBadge = view.findViewById(R.id.member_muted);
 
+        index.setText(String.format(java.util.Locale.ROOT, "%02d", position + 1));
         avatar.setImageBitmap(avatars.avatarFor(member));
         boolean isTalking = talking.contains(member.id);
         ring.setVisibility(isTalking ? View.VISIBLE : View.GONE);
@@ -91,8 +116,9 @@ final class MemberAdapter extends BaseAdapter {
 
         name.setText(member.nickname.isEmpty()
                 ? context.getString(R.string.client_fallback, member.id) : member.nickname);
-        name.setTextColor(context.getColor(isTalking ? R.color.talking : R.color.text));
+        name.setTextColor(context.getColor(isTalking ? R.color.accent : R.color.text));
         name.setAlpha(member.away ? 0.55f : 1f);
+        index.setTextColor(context.getColor(isTalking ? R.color.accent : R.color.muted_2));
 
         StringBuilder label = new StringBuilder();
         String channel = channelNames.get(member.channelId);
@@ -115,7 +141,8 @@ final class MemberAdapter extends BaseAdapter {
         }
         if (member.talker) label.append(" · ").append(context.getString(R.string.flag_talker));
         meta.setText(label.toString());
-        meta.setTextColor(context.getColor(isTalking ? R.color.talking : R.color.muted));
+        meta.setTextColor(context.getColor(isTalking ? R.color.accent : R.color.muted));
+        view.setSelected(isTalking);
         return view;
     }
 }

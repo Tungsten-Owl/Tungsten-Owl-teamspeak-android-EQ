@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TS3 Mobile</string>
+    <string name="app_name">TS3 MOBILE</string>
     <string name="random_nickname">User%1$d</string>
-    <string name="main_title">TS3 Mobile</string>
+    <string name="main_title">TS3 MOBILE</string>
     <string name="main_subtitle">Direct TeamSpeak 3 client</string>
     <string name="host">Server host</string>
     <string name="port">Port</string>
@@ -16,7 +16,7 @@
     <string name="relay_token">Relay token</string>
     <string name="connect">Connect</string>
     <string name="new_identity">New identity</string>
-    <string name="room_title">TS3 Mobile</string>
+    <string name="room_title">TS3 MOBILE</string>
     <string name="mic_on">Mic on</string>
     <string name="mic_off">Mic off</string>
     <string name="speaker_on">Sound on</string>
@@ -134,22 +134,87 @@
     <string name="about">About</string>
     <string name="splash_loading">Loading…</string>
     <string name="about_back">Back</string>
-    <string name="about_hint">←　Swipe left to connect</string>
+    <string name="about_hint">Swipe left to connect</string>
     <string name="about_body"><![CDATA[
-<b>TS3 Mobile</b>　version %1$s<br/><br/>
+<b>TS3 Mobile</b>　version %1$s<br/><br/><font color="#C6FF3D"><b>01 / DISCLAIMER</b></font><br/>
 This app is a modification of the <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak">WebSpeak</a> code base: the repository and some of the design are shared, while this client is a native Android implementation that connects to a TeamSpeak server directly.<br/><br/>
 <b>It is not authorised by WebSpeak.</b> It has no affiliation with, or endorsement from, the original project or its authors, and does not represent their position. For official support, use the build published by the original project.<br/><br/>
-<b>Thanks to</b><br/>
+<font color="#C6FF3D"><b>02 / THANKS</b></font><br/><b>Thanks to</b><br/>
 <a href="https://github.com/lishang999">github.com/lishang999</a><br/>
-<a href="https://github.com/akatsuki-misaki">github.com/akatsuki-misaki</a><br/>
+<a href="https://github.com/herontirel">github.com/herontirel</a><br/>
 <a href="https://github.com/Tungsten-Owl">github.com/Tungsten-Owl</a><br/>
 <a href="https://github.com/hyb-oyqq">github.com/hyb-oyqq</a><br/><br/>
 <b>Special thanks</b><br/>
 <a href="https://space.bilibili.com/38556474">space.bilibili.com/38556474</a><br/>
 <a href="https://space.bilibili.com/38958171">space.bilibili.com/38958171</a><br/><br/>
-<b>Projects</b><br/>
+<font color="#C6FF3D"><b>03 / OPEN SOURCE</b></font><br/><b>Projects</b><br/>
 <a href="https://github.com/HoneyBBQ/teamspeak-js">HoneyBBQ/teamspeak-js</a><br/>
 <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak">EchoSixHIYA/WebSpeak-client-for-TeamSpeak</a><br/><br/>
-The bundled AI denoisers come from their own open-source projects; their licences travel with the model files.
+<font color="#C6FF3D"><b>04 / LICENSE</b></font><br/>This repository is released under AGPL-3.0-only; modifications, distribution or network use must publish the corresponding source under the same licence.<br/><br/>The bundled AI denoisers come from their own open-source projects; their licences travel with the model files.
 ]]></string>
+
+    <string name="connect_eyebrow">CONNECT / DIRECT</string>
+    <string name="connect_title">Connect</string>
+    <string name="connect_lead">Direct TeamSpeak 3</string>
+    <string name="required_label">REQUIRED</string>
+    <string name="display_name_label">DISPLAY NAME</string>
+    <string name="server_password_hint">Leave empty if not required</string>
+    <string name="privilege_key_hint">Optional · privilege key</string>
+    <string name="optional_label">Optional</string>
+    <string name="advanced_label">IDENTITY &amp; RELAY</string>
+    <string name="ready_status">● READY · identity saved</string>
+    <string name="filter_all">ALL</string>
+    <string name="filter_talking">TALKING</string>
+    <string name="filter_muted">MUTED</string>
+    <string name="about_version_format">VERSION %1$s</string>
+
+    <string name="room_meta">ROOM / 01 · %1$s</string>
+
+    <string name="channel_people_format">%1$d people</string>
+    <string name="channel_people_max_format">%1$d / %2$d</string>
+    <string name="channel_default">default</string>
+    <string name="channel_active">talking</string>
+    <string name="connect_busy">Connecting…</string>
+
+    <string name="change_avatar">Change avatar</string>
+    <string name="avatar_preparing">Preparing avatar…</string>
+    <string name="avatar_uploaded">Avatar updated</string>
+    <string name="avatar_upload_failed">Avatar upload failed: %1$s</string>
+    <string name="avatar_picker_missing">No image picker is available</string>
+
+    <string name="member_audio">Volume / mute</string>
+    <string name="member_private_message">Private message</string>
+    <string name="member_poke">Poke</string>
+    <string name="member_volume_value">Volume: %1$d%%</string>
+    <string name="member_local_mute">Mute locally (only for me)</string>
+
+    <string name="avatar_missing">Avatar missing: %1$s (no UID, cannot locate the file)</string>
+    <string name="avatar_download_failed">Avatar download failed: %1$s (attempt %2$d/%3$d, retrying)</string>
+    <string name="avatar_download_failed_final">Avatar download failed: %1$s (gave up)</string>
+    <string name="avatar_error_no_image">No image was selected</string>
+    <string name="avatar_error_read">Cannot read this image</string>
+    <string name="avatar_error_decode">Cannot decode this image</string>
+    <string name="avatar_error_too_large">Still over 200 KB after compression; choose a smaller image</string>
+    <string name="avatar_error_open">Cannot open the image</string>
+
+    <string name="identity_confirm_title_1">Create a new identity?</string>
+    <string name="identity_confirm_message_1">This generates a brand-new TS3 identity; the current one is not kept automatically. Continue?</string>
+    <string name="identity_confirm_title_2">Confirm again</string>
+    <string name="identity_confirm_message_2">Server permissions, contacts and the avatar of the old identity will not carry over. Continue anyway?</string>
+    <string name="identity_confirm_title_3">Final confirmation</string>
+    <string name="identity_confirm_message_3">This cannot be undone. Generate the new identity now?</string>
+    <string name="identity_confirm_continue">Continue</string>
+    <string name="identity_confirm_generate">Generate</string>
+
+    <string name="settings_tab_output">Output</string>
+    <string name="settings_tab_mic">Mic</string>
+    <string name="settings_tab_denoise">Denoise</string>
+    <string name="settings_tab_general">General</string>
+
+    <string name="about_disclaimer_1">This client is a modification of the WebSpeak code base; the repository and part of the design are shared. It is a native Android implementation that connects to a TeamSpeak server directly, without the WebSpeak gateway, WebSocket or HTTP.</string>
+    <string name="about_disclaimer_2">This software is not authorised by TeamSpeak and is not authorised by WebSpeak. It is not affiliated with or endorsed by either project or their authors, and does not represent their position. For official support, use the build published by the original project.</string>
+    <string name="about_open_source_1">ts3j · RNNoise 0.2 · DeepFilterNet3 · lightweight-denoise-48k · DFSMN · Concentus Opus · ONNX Runtime. Each component keeps its original licence; the licences travel with the model files.</string>
+    <string name="about_open_source_2">UI and native layer: minSdk 26 / targetSdk 35, no AndroidX, 16 KB page alignment.</string>
+    <string name="about_license">This repository is released under AGPL-3.0-only. Modifications, distribution or network use must publish the corresponding source under the same licence.</string>
+    <string name="about_version_line_format">VERSION %1$s · BUILD %2$d · %3$s</string>
 </resources>

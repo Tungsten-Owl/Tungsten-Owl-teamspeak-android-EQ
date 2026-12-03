@@ -2,31 +2,30 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/card_row"
     android:gravity="center_vertical"
+    android:minHeight="38dp"
     android:orientation="horizontal"
-    android:paddingLeft="26dp"
-    android:paddingTop="7dp"
-    android:paddingRight="12dp"
-    android:paddingBottom="7dp">
+    android:paddingLeft="33dp"
+    android:paddingTop="4dp"
+    android:paddingRight="8dp"
+    android:paddingBottom="4dp">
 
     <FrameLayout
-        android:layout_width="42dp"
-        android:layout_height="42dp"
-        android:layout_marginRight="11dp">
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginRight="8dp">
 
-        <!-- Speaking halo, shown behind the circular avatar. -->
         <View
             android:id="@+id/channel_member_avatar_ring"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/talking_ring"
+            android:background="@drawable/bg_avatar_speaking"
             android:visibility="gone" />
 
         <ImageView
             android:id="@+id/channel_member_avatar"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:layout_gravity="center"
             android:contentDescription="@null"
             android:scaleType="fitCenter" />
@@ -45,8 +44,7 @@
             android:ellipsize="end"
             android:singleLine="true"
             android:textColor="@color/text"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/channel_member_meta"
@@ -55,8 +53,8 @@
             android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:singleLine="true"
-            android:textColor="@color/muted"
-            android:textSize="11sp" />
+            android:textColor="@color/muted_2"
+            android:textSize="9sp" />
     </LinearLayout>
 
     <TextView
@@ -64,14 +62,14 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginLeft="6dp"
-        android:background="@drawable/badge_talking"
-        android:paddingLeft="8dp"
-        android:paddingTop="3dp"
-        android:paddingRight="8dp"
-        android:paddingBottom="3dp"
-        android:text="@string/badge_talking"
-        android:textColor="@color/talking"
-        android:textSize="10sp"
+        android:background="@drawable/bg_tag"
+        android:paddingLeft="4dp"
+        android:paddingTop="2dp"
+        android:paddingRight="4dp"
+        android:paddingBottom="2dp"
+        android:text="TALK"
+        android:textColor="#0A0F04"
+        android:textSize="7sp"
         android:textStyle="bold"
         android:visibility="gone" />
 
@@ -79,15 +77,15 @@
         android:id="@+id/channel_member_muted"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginLeft="6dp"
-        android:background="@drawable/badge_muted"
-        android:paddingLeft="8dp"
-        android:paddingTop="3dp"
-        android:paddingRight="8dp"
-        android:paddingBottom="3dp"
-        android:text="@string/badge_muted"
+        android:layout_marginLeft="4dp"
+        android:background="@drawable/bg_tag_red"
+        android:paddingLeft="4dp"
+        android:paddingTop="2dp"
+        android:paddingRight="4dp"
+        android:paddingBottom="2dp"
+        android:text="MUTED"
         android:textColor="@color/danger"
-        android:textSize="10sp"
+        android:textSize="7sp"
         android:textStyle="bold"
         android:visibility="gone" />
 
@@ -95,15 +93,15 @@
         android:id="@+id/channel_member_self"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginLeft="6dp"
-        android:background="@drawable/chip_self"
-        android:paddingLeft="8dp"
-        android:paddingTop="3dp"
-        android:paddingRight="8dp"
-        android:paddingBottom="3dp"
-        android:text="@string/member_self_chip"
+        android:layout_marginLeft="4dp"
+        android:background="@drawable/bg_tag_ghost"
+        android:paddingLeft="4dp"
+        android:paddingTop="2dp"
+        android:paddingRight="4dp"
+        android:paddingBottom="2dp"
+        android:text="YOU"
         android:textColor="@color/accent"
-        android:textSize="10sp"
+        android:textSize="7sp"
         android:textStyle="bold"
         android:visibility="gone" />
 </LinearLayout>

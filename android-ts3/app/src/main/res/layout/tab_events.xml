@@ -14,8 +14,10 @@
         android:divider="@null"
         android:dividerHeight="0dp"
         android:listSelector="@android:color/transparent"
-        android:paddingTop="5dp"
-        android:paddingBottom="12dp"
+        android:paddingLeft="18dp"
+        android:paddingTop="2dp"
+        android:paddingRight="18dp"
+        android:paddingBottom="82dp"
         android:scrollbarStyle="outsideOverlay"
-        android:scrollbars="vertical" />
+        android:scrollbars="none" />
 </LinearLayout>

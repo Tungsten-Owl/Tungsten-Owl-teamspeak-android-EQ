@@ -78,6 +78,20 @@ public class LocalTeamspeakClientSocket
             }
         });
 
+        namedProcessors.put("notifystatusfiletransfer", new CommandProcessor() {
+            @Override
+            public void process(AbstractTeamspeakClientSocket client, SingleCommand command) {
+                fileTransferStarts.offer(command);
+            }
+        });
+
+        namedProcessors.put("notifystartupload", new CommandProcessor() {
+            @Override
+            public void process(AbstractTeamspeakClientSocket client, SingleCommand command) {
+                fileTransferStarts.offer(command);
+            }
+        });
+
         namedProcessors.put("channellist", new CommandProcessor() {
             @Override
             public void process(AbstractTeamspeakClientSocket client, SingleCommand singleCommand)

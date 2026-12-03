@@ -2,30 +2,41 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/card_row"
+    android:background="@drawable/bg_row"
     android:gravity="center_vertical"
+    android:minHeight="64dp"
     android:orientation="horizontal"
-    android:paddingLeft="12dp"
-    android:paddingTop="8dp"
-    android:paddingRight="12dp"
-    android:paddingBottom="8dp">
+    android:paddingLeft="6dp"
+    android:paddingTop="9dp"
+    android:paddingRight="8dp"
+    android:paddingBottom="9dp">
+
+    <TextView
+        android:id="@+id/member_index"
+        android:layout_width="22dp"
+        android:layout_height="wrap_content"
+        android:fontFamily="monospace"
+        android:gravity="right"
+        android:textColor="@color/muted_2"
+        android:textSize="9sp" />
 
     <FrameLayout
-        android:layout_width="42dp"
-        android:layout_height="42dp"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginLeft="11dp"
         android:layout_marginRight="11dp">
 
         <View
             android:id="@+id/member_avatar_ring"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/talking_ring"
+            android:background="@drawable/bg_avatar_speaking"
             android:visibility="gone" />
 
         <ImageView
             android:id="@+id/member_avatar"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_gravity="center"
             android:contentDescription="@null"
             android:scaleType="fitCenter" />
@@ -37,25 +48,49 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/member_name"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:textColor="@color/text"
-            android:textSize="14.5sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/member_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxWidth="180dp"
+                android:singleLine="true"
+                android:textColor="@color/text"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/member_self"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="6dp"
+                android:background="@drawable/bg_tag_ghost"
+                android:paddingLeft="4dp"
+                android:paddingTop="2dp"
+                android:paddingRight="4dp"
+                android:paddingBottom="2dp"
+                android:text="YOU"
+                android:textColor="@color/accent"
+                android:textSize="7sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/member_meta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
+            android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:singleLine="true"
             android:textColor="@color/muted"
-            android:textSize="11sp" />
+            android:textSize="10.5sp" />
     </LinearLayout>
 
     <TextView
@@ -63,14 +98,14 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginLeft="6dp"
-        android:background="@drawable/badge_talking"
-        android:paddingLeft="8dp"
-        android:paddingTop="3dp"
-        android:paddingRight="8dp"
-        android:paddingBottom="3dp"
-        android:text="@string/badge_talking"
-        android:textColor="@color/talking"
-        android:textSize="10sp"
+        android:background="@drawable/bg_tag"
+        android:paddingLeft="5dp"
+        android:paddingTop="2dp"
+        android:paddingRight="5dp"
+        android:paddingBottom="2dp"
+        android:text="TALK"
+        android:textColor="#0A0F04"
+        android:textSize="7sp"
         android:textStyle="bold"
         android:visibility="gone" />
 
@@ -79,30 +114,14 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginLeft="6dp"
-        android:background="@drawable/badge_muted"
-        android:paddingLeft="8dp"
-        android:paddingTop="3dp"
-        android:paddingRight="8dp"
-        android:paddingBottom="3dp"
-        android:text="@string/badge_muted"
+        android:background="@drawable/bg_tag_red"
+        android:paddingLeft="5dp"
+        android:paddingTop="2dp"
+        android:paddingRight="5dp"
+        android:paddingBottom="2dp"
+        android:text="MUTED"
         android:textColor="@color/danger"
-        android:textSize="10sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/member_self"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginLeft="6dp"
-        android:background="@drawable/chip_self"
-        android:paddingLeft="8dp"
-        android:paddingTop="3dp"
-        android:paddingRight="8dp"
-        android:paddingBottom="3dp"
-        android:text="@string/member_self_chip"
-        android:textColor="@color/accent"
-        android:textSize="10sp"
+        android:textSize="7sp"
         android:textStyle="bold"
         android:visibility="gone" />
 </LinearLayout>

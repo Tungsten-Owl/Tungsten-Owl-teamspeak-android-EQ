@@ -121,14 +121,21 @@ EQ 与增益是采集链里的双二阶 + 一次乘法，不用 Android `AudioEf
 
 房间页前台时以 120 ms 轮询合并集合，只有集合发生变化才 `notifyDataSetChanged()`，空闲时零重绘。视觉呈现：头像绿色光环（`talking_ring`）+ 昵称与状态行变绿 + 「说话中」徽章；频道行左侧绿点表示该频道内有人说话；成员页（Members tab）同样有头像与光环，另带「静音」徽章（`client_input_muted`）。扬声器静音时下行不解码，指示随之熄灭——听不到也就无所谓谁在说。
 
-## UI 主题（1.5.1040）
+## UI 主题（1.5.1051）
 
-全局换成与启动页同源的深紫罗兰暗色主题（`values/colors.xml`，accent `#b388ff`）：
+全局换成「战术控制台」主题（`values/colors.xml`，accent `#C6FF3D`，底色 `#070906`）：
 
-- **窗口**：`bg_app` 渐变背景；顶栏/底栏用 `bg_top_bar` / `bg_bottom_bar`（渐变 + 1dp 分隔线）；状态栏与导航栏 `#0e0618`。
-- **列表**：频道/成员行改为圆角卡片（`card_row`，inset 实现行间距），ListView 去分隔线；聊天气泡区分收发（`bubble_in` / `bubble_out`），时间与发送者用弱色 span。
-- **控件**：按钮全部胶囊化（`pill_primary` 渐变主按钮 / `pill_neutral` / `pill_danger` / `pill_send`）；输入框圆角井底样式，聚焦时描边点亮（`field_bg`）；TabWidget 重绘为选中紫下划线 + 高亮文字（`tab_bg` + `res/color/tab_text.xml`）。
-- **状态色**：麦克风开 = 绿字，扬声器静音 = 红字；成员离开时整行名字降透明度。
+- **窗口**：`bg_app` 近黑渐变 + 顶部极淡酸绿辉光；顶栏/底栏用 `bg_ops` / `bg_nav`（1dp 分隔线）；状态栏与导航栏 `#070906`。
+- **列表**：频道/成员行改为带编号的表格行（`bg_row`，选中态左侧 2dp 酸绿条），ListView 去分隔线；聊天改为时间/发送者/目标标签/正文的日志行（`bg_chat_row`），自己发送的消息带酸绿左边；事件为 INFO/WARN/ERR 标签行。
+- **控件**：主按钮直角酸绿块（`bg_primary`）、次按钮细线框（`bg_ghost`）；输入框为无框底线样式（`bg_field_line`），底部聊天框聚焦描边；四分区标签带 `01–04` 序号和酸绿下划线；底部四页导航 + 58dp 麦克风 FAB。
+- **状态色**：说话 = 酸绿；静音/离开 = 红或降透明度；RTT 有值时遥测 chip 为酸绿。
+
+## 头像上传与首字
+
+- 房间「成员」页点自己，或设置顶部「更换头像」，选择相册图片即可上传。
+- 客户端把图片裁到最长边 256px、白底压成 JPEG，确保不超过服务器 i_client_max_avatar_filesize（默认 200000 字节）。
+- 协议：ftinitupload cid=0 name=/avatar_<md5> size=... overwrite=1 resume=0 proto=0 → 文件传输端口写字节 → clientupdate client_flag_avatar=<md5>。服务端会把文件按 UID 派生名存储；下载端仍按 UID 派生名取。
+- 无头像时的首字会先去掉 [Android] 标记，避免显示成 [。
 
 ## 头像：为什么以前只显示一个
 

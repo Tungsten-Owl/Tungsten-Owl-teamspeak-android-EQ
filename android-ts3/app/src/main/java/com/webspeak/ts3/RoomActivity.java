@@ -3,13 +3,17 @@ package com.webspeak.ts3;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.net.ConnectivityManager;
+import android.net.Uri;
 import android.net.Network;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -19,6 +23,8 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.RadioButton;
@@ -26,10 +32,10 @@ import android.widget.RadioGroup;
 import android.widget.SeekBar;
 import android.widget.SeekBar;
 import android.widget.Spinner;
-import android.widget.TabHost;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.github.manevolent.ts3j.command.CommandException;
 import com.webspeak.ts3.core.ChannelInfo;
 import com.webspeak.ts3.core.ChatMessage;
 import com.webspeak.ts3.core.MemberInfo;
@@ -50,6 +56,7 @@ public final class RoomActivity extends BaseActivity {
     private static final int REQUEST_MICROPHONE = 41;
     private static final int REQUEST_NOTIFICATIONS = 42;
     private static final int REQUEST_BLUETOOTH = 43;
+    private static final int REQUEST_AVATAR = 44;
     /** The battery-optimisation prompt is shown at most once per process. */
     private static boolean batteryPromptShown;
 
@@ -71,23 +78,47 @@ public final class RoomActivity extends BaseActivity {
 
     private TextView titleView;
     private TextView statusView;
-    private Button microphoneButton;
-    private Button speakerButton;
-    private Button settingsButton;
-    private Button leaveButton;
-    private Button sendButton;
+    private ImageButton microphoneButton;
+    private ImageButton speakerButton;
+    private ImageButton settingsButton;
+    private ImageButton leaveButton;
+    private ImageButton sendButton;
     private EditText chatInput;
     private Spinner chatTarget;
-    private TextView selfNameView;
     private View chatBar;
-    private TabHost tabHost;
+    private View micFab;
+    private View[] tabViews = new View[4];
+    private TextView[] tabNumbers = new TextView[4];
+    private TextView[] tabLabels = new TextView[4];
+    private View[] tabLines = new View[4];
+    private TextView[] navItems = new TextView[4];
+    private TextView pingView;
+    private TextView countView;
+    private TextView countLabelView;
+    private final TextView[] metricLabels = new TextView[3];
+    private final TextView[] metricValues = new TextView[3];
+    private final TextView[] memberFilters = new TextView[3];
+    private int memberFilter;
+    private int currentTab;
+    private final Handler metricHandler = new Handler(Looper.getMainLooper());
+    private Runnable metricPoller;
 
     private String selfNickname = "";
     private String hostName = "";
 
+    private static final int ERROR_INVALID_CHANNEL_PASSWORD = 781;
     private int privateTargetId;
     private String privateTargetName = "";
+    private final Map<String, Integer> memberVolumes = new HashMap<>();
+    private final Set<String> memberMuted = new HashSet<>();
     private boolean microphoneWanted;
+    private boolean joiningChannel;
+    private final Map<Integer, Boolean> lastMemberMuted = new HashMap<>();
+    private int lastSelfChannelId = -1;
+    private int requestedChannelId = -1;
+    private boolean selfMoveRequested;
+    private boolean leaving;
+    private boolean channelPasswordDialogOpen;
     private boolean reconnecting;
     private boolean eventSounds = true;
     private int eventSoundVolume = 100;
@@ -113,6 +144,7 @@ public final class RoomActivity extends BaseActivity {
         session = Ts3App.get().session();
         audio = Ts3App.get().audio();
         voice = Ts3App.get().voice();
+        loadMemberAudioSettings();
         eventSounds = getSharedPreferences("ts3", MODE_PRIVATE)
                 .getBoolean("eventSounds", true);
         eventSoundVolume = getSharedPreferences("ts3", MODE_PRIVATE)
@@ -151,34 +183,7 @@ public final class RoomActivity extends BaseActivity {
                 getSharedPreferences("ts3", MODE_PRIVATE).getInt("eqLow", 0),
                 getSharedPreferences("ts3", MODE_PRIVATE).getInt("eqMid", 0),
                 getSharedPreferences("ts3", MODE_PRIVATE).getInt("eqHigh", 0));
-        // Packaged ONNX denoisers win when they are installed: they run on the hop
-        // the microphone already produces. Order is the MIT 48 kHz model, then the
-        // causal 48 kHz DFSMN, then DeepFilterNet3 (only on a device that can carry
-        // a 30 ms model inside a 20 ms frame), then the light RNNoise.
-        boolean pureVoxPresent = PureVoxDenoiser.isAssetPresent(this);
-        boolean dfsmnPresent = DfsmnDenoiser.isAssetPresent(this);
-        boolean deepFilterPresent = DeepFilterNet.isAvailable();
-        boolean enoughCores = Runtime.getRuntime().availableProcessors() >= 6;
-        String fallbackModel = deepFilterPresent && enoughCores
-                ? AndroidAudioEngine.MODEL_DEEPFILTER : AndroidAudioEngine.MODEL_RNNOISE;
-        String defaultModel = pureVoxPresent ? AndroidAudioEngine.MODEL_PUREVOX
-                : dfsmnPresent ? AndroidAudioEngine.MODEL_DFSMN
-                        : fallbackModel;
-        String savedModel = getSharedPreferences("ts3", MODE_PRIVATE)
-                .getString("denoiseModel", defaultModel);
-        if (AndroidAudioEngine.MODEL_PUREVOX.equals(savedModel) && !pureVoxPresent) {
-            savedModel = dfsmnPresent ? AndroidAudioEngine.MODEL_DFSMN : fallbackModel;
-        } else if (AndroidAudioEngine.MODEL_DFSMN.equals(savedModel) && !dfsmnPresent) {
-            savedModel = pureVoxPresent ? AndroidAudioEngine.MODEL_PUREVOX : fallbackModel;
-        } else if (AndroidAudioEngine.MODEL_DEEPFILTER.equals(savedModel) && !deepFilterPresent) {
-            savedModel = pureVoxPresent ? AndroidAudioEngine.MODEL_PUREVOX
-                    : dfsmnPresent ? AndroidAudioEngine.MODEL_DFSMN : AndroidAudioEngine.MODEL_RNNOISE;
-        }
-        audio.setDenoiseModel(savedModel);
-        audio.setDfnAttenuationDb(getSharedPreferences("ts3", MODE_PRIVATE)
-                .getInt("dfnAttenDb", 30));
-        audio.setDfnPostFilter(getSharedPreferences("ts3", MODE_PRIVATE)
-                .getInt("dfnPostFilter", 0) / 100f * 0.05f);
+        audio.setDenoiseModel(AndroidAudioEngine.MODEL_RNNOISE);
         if (!session.isConnected()) {
             finish();
             return;
@@ -194,7 +199,16 @@ public final class RoomActivity extends BaseActivity {
         chatInput = findViewById(R.id.room_chat_input);
         chatTarget = findViewById(R.id.room_chat_target);
         chatBar = findViewById(R.id.room_chat_bar);
-        selfNameView = findViewById(R.id.room_self_name);
+        micFab = findViewById(R.id.room_mic);
+        pingView = findViewById(R.id.room_ping);
+        countView = findViewById(R.id.room_count);
+        countLabelView = findViewById(R.id.room_count_label);
+        metricLabels[0] = findViewById(R.id.room_metric_label_1);
+        metricLabels[1] = findViewById(R.id.room_metric_label_2);
+        metricLabels[2] = findViewById(R.id.room_metric_label_3);
+        metricValues[0] = findViewById(R.id.room_metric_value_1);
+        metricValues[1] = findViewById(R.id.room_metric_value_2);
+        metricValues[2] = findViewById(R.id.room_metric_value_3);
 
         View root = findViewById(R.id.room_root);
         root.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -206,38 +220,24 @@ public final class RoomActivity extends BaseActivity {
 
         selfNickname = session.getConfig().nickname;
         hostName = session.getConfig().host;
-        titleView.setText(R.string.app_name);
-        selfNameView.setText(selfNickname + " (you)");
-        statusView.setText(selfNickname + " · " + hostName);
+        titleView.setText(currentChannelName());
+        countView.setText("00");
+        statusView.setText(getString(R.string.room_meta, hostName));
 
-        tabHost = findViewById(android.R.id.tabhost);
-        tabHost.setup();
+        FrameLayout content = findViewById(R.id.room_content);
         LayoutInflater inflater = LayoutInflater.from(this);
-        View channelsView = inflater.inflate(R.layout.tab_channels, tabHost.getTabContentView(), false);
-        View membersView = inflater.inflate(R.layout.tab_members, tabHost.getTabContentView(), false);
-        View chatView = inflater.inflate(R.layout.tab_chat, tabHost.getTabContentView(), false);
-        View eventsView = inflater.inflate(R.layout.tab_events, tabHost.getTabContentView(), false);
-        tabHost.getTabContentView().addView(channelsView);
-        tabHost.getTabContentView().addView(membersView);
-        tabHost.getTabContentView().addView(chatView);
-        tabHost.getTabContentView().addView(eventsView);
-        tabHost.addTab(tabHost.newTabSpec("channels")
-                .setIndicator(getString(R.string.channels))
-                .setContent(channelsView.getId()));
-        tabHost.addTab(tabHost.newTabSpec("members")
-                .setIndicator(getString(R.string.members))
-                .setContent(membersView.getId()));
-        tabHost.addTab(tabHost.newTabSpec("chat")
-                .setIndicator(getString(R.string.chat))
-                .setContent(chatView.getId()));
-        tabHost.addTab(tabHost.newTabSpec("events")
-                .setIndicator(getString(R.string.events))
-                .setContent(eventsView.getId()));
-        tabHost.setOnTabChangedListener(tabId ->
-                chatBar.setVisibility("chat".equals(tabId) ? View.VISIBLE : View.GONE));
-        tabHost.setCurrentTab(0);
-        chatBar.setVisibility(View.GONE);
-        styleTabs();
+        View channelsView = inflater.inflate(R.layout.tab_channels, content, false);
+        View membersView = inflater.inflate(R.layout.tab_members, content, false);
+        View chatView = inflater.inflate(R.layout.tab_chat, content, false);
+        View eventsView = inflater.inflate(R.layout.tab_events, content, false);
+        content.addView(channelsView);
+        content.addView(membersView);
+        content.addView(chatView);
+        content.addView(eventsView);
+        tabViews = new View[]{channelsView, membersView, chatView, eventsView};
+        bindNavigation();
+        bindMemberFilters();
+        selectTab(0);
 
         channelList = channelsView.findViewById(R.id.channel_list);
         memberList = membersView.findViewById(R.id.member_list);
@@ -247,6 +247,7 @@ public final class RoomActivity extends BaseActivity {
         avatars = new AvatarRepository(this, session);
         channelAdapter = new ChannelAdapter(this, avatars);
         memberAdapter = new MemberAdapter(this, avatars);
+        memberAdapter.setFilter(memberFilter);
         chatAdapter = new ChatAdapter(this, avatars);
         eventAdapter = new EventAdapter(this);
         avatars.setOnLoaded(() -> runOnUiThread(() -> {
@@ -302,9 +303,11 @@ public final class RoomActivity extends BaseActivity {
             @Override
             public void onStateChanged(Ts3Session.State state, String detail) {
                 runOnUiThread(() -> {
-                    statusView.setText(detail);
+                    statusView.setText(state == Ts3Session.State.CONNECTED
+                            ? getString(R.string.room_meta, hostName) : detail);
                     if (state == Ts3Session.State.RECONNECTING) {
                         if (!reconnecting) {
+                            if (eventSounds && sounds != null) sounds.connectionLost();
                             // Drop the old AudioTrack/AudioRecord and all
                             // queued PCM. Reusing them after a network change
                             // can leave playback or capture stuck.
@@ -321,6 +324,7 @@ public final class RoomActivity extends BaseActivity {
                     // otherwise the call comes back silent until the user returns.
                     boolean audible = resumed || KeepAlive.isEnabled(RoomActivity.this);
                     if (state == Ts3Session.State.CONNECTED && wasReconnecting && audible) {
+                        if (eventSounds && sounds != null) sounds.connected();
                         // Do not reuse the old AudioTrack after a reconnect:
                         // its stream buffer and speaker queues can still hold
                         // frames from the pre-reconnect session.
@@ -328,8 +332,13 @@ public final class RoomActivity extends BaseActivity {
                         if (microphoneWanted && hasMicrophonePermission()) startMicrophone();
                     }
                     if (state == Ts3Session.State.DISCONNECTED || state == Ts3Session.State.ERROR) {
-                        Toast.makeText(RoomActivity.this, detail, Toast.LENGTH_LONG).show();
-                        finish();
+                        if (!leaving) {
+                            if (eventSounds && sounds != null) sounds.disconnected();
+                            Toast.makeText(RoomActivity.this, detail, Toast.LENGTH_LONG).show();
+                            // Let the spoken disconnect prompt finish before the
+                            // activity (and its SoundPool) is destroyed.
+                            talkHandler.postDelayed(RoomActivity.this::finish, 1100L);
+                        }
                     }
                 });
             }
@@ -344,6 +353,8 @@ public final class RoomActivity extends BaseActivity {
                 runOnUiThread(() -> {
                     chatAdapter.add(message);
                     chatList.setSelection(Math.max(0, chatAdapter.getCount() - 1));
+                    if (!message.outgoing && sounds != null) sounds.messageReceived();
+                    if (currentTab == 2) updateHeader();
                 });
             }
 
@@ -352,6 +363,7 @@ public final class RoomActivity extends BaseActivity {
                 runOnUiThread(() -> {
                     eventAdapter.add(event);
                     eventList.setSelection(Math.max(0, eventAdapter.getCount() - 1));
+                    if (currentTab == 3) updateHeader();
                 });
             }
 
@@ -366,6 +378,12 @@ public final class RoomActivity extends BaseActivity {
                 if (!eventSounds || sounds == null) return;
                 if (disconnected) sounds.memberDisconnected();
                 else sounds.memberLeft();
+            }
+
+            @Override
+            public void onPoke(String invoker, String message) {
+                if (!eventSounds || sounds == null) return;
+                sounds.poked();
             }
         });
 
@@ -399,6 +417,9 @@ public final class RoomActivity extends BaseActivity {
         refreshDirectory();
         startKeepAlive();
         showMicrophoneIntro(savedInstanceState == null);
+        if (eventSounds && sounds != null) {
+            talkHandler.postDelayed(() -> { if (sounds != null) sounds.connected(); }, 700L);
+        }
     }
 
     /**
@@ -472,6 +493,7 @@ public final class RoomActivity extends BaseActivity {
         super.onResume();
         resumed = true;
         startTalkPoller();
+        startMetricPoller();
         if (!KeepAlive.isEnabled(this)) acquireWifiLock();
         if (reconnecting) return;
         audio.startPlayback();
@@ -483,6 +505,7 @@ public final class RoomActivity extends BaseActivity {
         super.onPause();
         resumed = false;
         stopTalkPoller();
+        stopMetricPoller();
         // While the background service owns the session it also owns capture and
         // the Wi-Fi lock. Releasing them here is exactly what used to drop the
         // connection (and mute the microphone) the moment the screen went off.
@@ -553,25 +576,207 @@ public final class RoomActivity extends BaseActivity {
         memberAdapter.setTalking(new HashSet<>(talking));
     }
 
-    /** Restyles the framework TabWidget to match the violet theme. */
-    private void styleTabs() {
-        android.widget.TabWidget tabs = tabHost.getTabWidget();
-        tabs.setStripEnabled(false);
-        tabs.setDividerDrawable(new android.graphics.drawable.ColorDrawable(
-                android.graphics.Color.TRANSPARENT));
-        for (int i = 0; i < tabs.getTabCount(); i++) {
-            View child = tabs.getChildTabViewAt(i);
-            if (child == null) continue;
-            child.setBackgroundResource(R.drawable.tab_bg);
-            if (child instanceof TextView) {
-                TextView text = (TextView) child;
-                text.setTextColor(getResources().getColorStateList(R.color.tab_text, getTheme()));
-                text.setTextSize(13);
-                text.setGravity(Gravity.CENTER);
-                text.setTypeface(text.getTypeface(), Typeface.BOLD);
-                text.setPadding(0, dp(11), 0, dp(11));
+    private void bindMemberFilters() {
+        memberFilters[0] = findViewById(R.id.member_filter_all);
+        memberFilters[1] = findViewById(R.id.member_filter_talking);
+        memberFilters[2] = findViewById(R.id.member_filter_muted);
+        for (int i = 0; i < memberFilters.length; i++) {
+            final int mode = i;
+            memberFilters[i].setOnClickListener(view -> setMemberFilter(mode));
+        }
+        setMemberFilter(0);
+    }
+
+    private void setMemberFilter(int mode) {
+        memberFilter = mode;
+        for (int i = 0; i < memberFilters.length; i++) {
+            boolean active = i == mode;
+            memberFilters[i].setTextColor(getColor(active ? R.color.accent : R.color.muted));
+            memberFilters[i].setBackgroundResource(active ? R.drawable.bg_filter_active : 0);
+            memberFilters[i].setSelected(active);
+        }
+        if (memberAdapter != null) memberAdapter.setFilter(mode);
+    }
+
+    private void updateMemberFilterCounts(int all, int talking, int muted) {
+        if (memberFilters[0] == null) return;
+        memberFilters[0].setText(getString(R.string.filter_all) + " " + count(all));
+        memberFilters[1].setText(getString(R.string.filter_talking) + " " + count(talking));
+        memberFilters[2].setText(getString(R.string.filter_muted) + " " + count(muted));
+    }
+
+    private void bindNavigation() {
+        View[] tabs = {
+                findViewById(R.id.room_tab_channels),
+                findViewById(R.id.room_tab_members),
+                findViewById(R.id.room_tab_chat),
+                findViewById(R.id.room_tab_events)
+        };
+        for (int i = 0; i < tabs.length; i++) {
+            final int index = i;
+            tabs[i].setOnClickListener(view -> selectTab(index));
+        }
+        tabNumbers[0] = findViewById(R.id.room_tab_channels_no);
+        tabNumbers[1] = findViewById(R.id.room_tab_members_no);
+        tabNumbers[2] = findViewById(R.id.room_tab_chat_no);
+        tabNumbers[3] = findViewById(R.id.room_tab_events_no);
+        tabLabels[0] = findViewById(R.id.room_tab_channels_label);
+        tabLabels[1] = findViewById(R.id.room_tab_members_label);
+        tabLabels[2] = findViewById(R.id.room_tab_chat_label);
+        tabLabels[3] = findViewById(R.id.room_tab_events_label);
+        tabLines[0] = findViewById(R.id.room_tab_channels_line);
+        tabLines[1] = findViewById(R.id.room_tab_members_line);
+        tabLines[2] = findViewById(R.id.room_tab_chat_line);
+        tabLines[3] = findViewById(R.id.room_tab_events_line);
+        navItems[0] = findViewById(R.id.room_nav_channels);
+        navItems[1] = findViewById(R.id.room_nav_members);
+        navItems[2] = findViewById(R.id.room_nav_chat);
+        navItems[3] = findViewById(R.id.room_nav_events);
+        for (int i = 0; i < navItems.length; i++) {
+            final int index = i;
+            navItems[i].setOnClickListener(view -> selectTab(index));
+        }
+    }
+
+    /** Switches the four room sections and keeps every selected state in sync. */
+    private void selectTab(int tab) {
+        if (tabViews == null || tab < 0 || tab >= tabViews.length) return;
+        currentTab = tab;
+        for (int i = 0; i < tabViews.length; i++) {
+            boolean active = i == tab;
+            tabViews[i].setVisibility(active ? View.VISIBLE : View.GONE);
+            tabLines[i].setVisibility(active ? View.VISIBLE : View.INVISIBLE);
+            tabLabels[i].setTextColor(getColor(active ? R.color.accent : R.color.muted));
+            tabNumbers[i].setTextColor(getColor(active ? R.color.accent : R.color.muted_2));
+            navItems[i].setSelected(active);
+        }
+        chatBar.setVisibility(tab == 2 ? View.VISIBLE : View.GONE);
+        microphoneButton.setVisibility(tab == 2 ? View.GONE : View.VISIBLE);
+        if (tab == 2 && chatAdapter != null && chatAdapter.getCount() > 0) {
+            chatList.setSelection(chatAdapter.getCount() - 1);
+        }
+        updateHeader();
+    }
+
+    /** Header title, count and telemetry strip follow the selected section. */
+    private void updateHeader() {
+        if (titleView == null || session == null) return;
+        int members = session.getMembers().size();
+        int talking = lastTalking.size();
+        int muted = 0;
+        for (MemberInfo member : session.getMembers()) {
+            if (member.inputMuted) muted++;
+        }
+        updateMemberFilterCounts(members, talking, muted);
+        int chats = chatAdapter == null ? 0 : chatAdapter.getCount();
+        int events = eventAdapter == null ? 0 : eventAdapter.getCount();
+        int info = 0, warn = 0, error = 0;
+        for (SessionEvent event : session.getEvents()) {
+            if (event.level == SessionEvent.ERROR) error++;
+            else if (event.level == SessionEvent.WARNING) warn++;
+            else info++;
+        }
+        switch (currentTab) {
+            case 1:
+                titleView.setText(R.string.members);
+                setCount(members, "CLIENTS");
+                setMetric(0, "ONLINE", count(members));
+                setMetric(1, "TALKING", count(talking));
+                setMetric(2, "MUTED", count(muted));
+                break;
+            case 2:
+                titleView.setText(R.string.chat);
+                setCount(chats, "LINES");
+                setMetric(0, "TARGET", "CHANNEL");
+                setMetric(1, "HISTORY", "300 MAX");
+                setMetric(2, "ENCRYPTION", "TS3");
+                break;
+            case 3:
+                titleView.setText(R.string.events);
+                setCount(events, "ENTRIES");
+                setMetric(0, "INFO", count(info));
+                setMetric(1, "WARN", count(warn));
+                setMetric(2, "ERROR", count(error));
+                break;
+            default:
+                titleView.setText(currentChannelName());
+                setCount(members, "CLIENTS");
+                setMetric(0, "UPLINK", "OPUS 48K");
+                setMetric(1, "LATENCY", rttText());
+                setMetric(2, "JITTER", jitterText());
+                break;
+        }
+    }
+
+    private void setCount(int value, String label) {
+        countView.setText(String.format(java.util.Locale.ROOT, "%02d", value));
+        countLabelView.setText(label);
+    }
+
+    private void setMetric(int index, String label, String value) {
+        metricLabels[index].setText(label);
+        metricValues[index].setText(value);
+    }
+
+    private static String count(int value) {
+        return String.format(java.util.Locale.ROOT, "%02d", value);
+    }
+
+    private String rttText() {
+        int rtt = voice == null ? 0 : voice.getNetworkRttMs();
+        return rtt > 0 ? rtt + " MS" : "-- MS";
+    }
+
+    private String jitterText() {
+        int jitter = voice == null ? 0 : voice.getNetworkJitterMs();
+        return jitter > 0 ? jitter + " MS" : "-- MS";
+    }
+
+    /** Identity of the virtual server this session is connected to. */
+    private String serverKey() {
+        if (session == null || session.getConfig() == null) return "";
+        String host = session.getConfig().host == null
+                ? "" : session.getConfig().host.trim().toLowerCase(java.util.Locale.ROOT);
+        return host + ":" + session.getConfig().port;
+    }
+
+    private String currentChannelName() {
+        int id = session == null ? 0 : session.currentChannelId();
+        for (ChannelInfo channel : session.getChannels()) {
+            if (channel.id == id) {
+                return channel.name.isEmpty() ? getString(R.string.app_name) : channel.name;
             }
         }
+        return getString(R.string.app_name);
+    }
+
+    private void startMetricPoller() {
+        if (metricPoller == null) {
+            metricPoller = new Runnable() {
+                @Override
+                public void run() {
+                    pollMetrics();
+                    metricHandler.postDelayed(this, 2000L);
+                }
+            };
+        }
+        metricHandler.removeCallbacks(metricPoller);
+        pollMetrics();
+        metricHandler.postDelayed(metricPoller, 2000L);
+    }
+
+    private void stopMetricPoller() {
+        if (metricPoller != null) metricHandler.removeCallbacks(metricPoller);
+    }
+
+    private void pollMetrics() {
+        if (voice == null) return;
+        int rtt = voice.getNetworkRttMs();
+        int jitter = voice.getNetworkJitterMs();
+        pingView.setText(rtt > 0 ? rtt + " MS" : "-- MS");
+        pingView.setTextColor(getColor(rtt > 0 ? R.color.accent : R.color.muted));
+        pingView.setBackgroundResource(rtt > 0 ? R.drawable.bg_ping : R.drawable.bg_chip);
+        updateHeader();
     }
 
     private int dp(int value) {
@@ -581,6 +786,7 @@ public final class RoomActivity extends BaseActivity {
     @Override
     protected void onDestroy() {
         stopTalkPoller();
+        stopMetricPoller();
         releaseWifiLock();
         if (microphoneIntro != null) {
             microphoneIntro.dismiss();
@@ -627,14 +833,96 @@ public final class RoomActivity extends BaseActivity {
         List<ChannelRow> rows = flatten(channels, members);
         channelAdapter.setRows(rows);
         channelAdapter.setSelfId(session.getSelfId());
+        channelAdapter.setCurrentChannel(session.currentChannelId());
         memberAdapter.setData(members, channels, session.getSelfId());
-        int memberCount = members.size();
-        if (reconnecting) {
-            statusView.setText(R.string.reconnecting);
-        } else {
-            statusView.setText(getString(R.string.room_status, selfNickname, hostName,
-                    channels.size(), memberCount, session.getSelfId()));
+        applyMemberAudioSettings();
+        playMemberMuteChanges(members);
+        playSelfChannelChange();
+        countView.setText(String.format(java.util.Locale.ROOT, "%02d", members.size()));
+        titleView.setText(currentChannelName());
+        statusView.setText(reconnecting ? getString(R.string.reconnecting)
+                : getString(R.string.room_meta, hostName));
+        updateHeader();
+    }
+
+    /**
+     * Orders siblings the way the official client does: {@code channel_order}
+     * is the id of the predecessor channel, not a numeric rank. 0 starts a
+     * chain; every following channel names the channel it is inserted after.
+     * Unknown predecessors are treated as heads so a malformed row cannot drag
+     * a channel out of the tree, and cycles fall back to channel id order.
+     */
+    private static void sortSiblings(List<ChannelInfo> siblings) {
+        if (siblings.size() < 2) return;
+        Map<Integer, ChannelInfo> byId = new HashMap<>();
+        for (ChannelInfo channel : siblings) byId.put(channel.id, channel);
+        Map<Integer, List<ChannelInfo>> after = new HashMap<>();
+        List<ChannelInfo> heads = new ArrayList<>();
+        for (ChannelInfo channel : siblings) {
+            if (channel.order == 0 || channel.order == channel.id
+                    || !byId.containsKey(channel.order)) {
+                heads.add(channel);
+            } else {
+                after.computeIfAbsent(channel.order, key -> new ArrayList<>()).add(channel);
+            }
         }
+        java.util.Comparator<ChannelInfo> byIdOrder =
+                (left, right) -> Integer.compare(left.id, right.id);
+        heads.sort(byIdOrder);
+        for (List<ChannelInfo> list : after.values()) list.sort(byIdOrder);
+
+        List<ChannelInfo> ordered = new ArrayList<>(siblings.size());
+        Set<Integer> used = new HashSet<>();
+        for (ChannelInfo head : heads) {
+            ChannelInfo current = head;
+            while (current != null && used.add(current.id)) {
+                ordered.add(current);
+                List<ChannelInfo> next = after.get(current.id);
+                current = next == null || next.isEmpty() ? null : next.remove(0);
+            }
+        }
+        // A cycle or a row whose predecessor is itself leaves channels behind;
+        // append them in id order rather than dropping them from the list.
+        for (ChannelInfo channel : siblings) {
+            if (used.add(channel.id)) ordered.add(channel);
+        }
+        siblings.clear();
+        siblings.addAll(ordered);
+    }
+
+    /** Short clicks for other members toggling their microphone. */
+    private void playMemberMuteChanges(List<MemberInfo> members) {
+        boolean initial = lastMemberMuted.isEmpty();
+        Map<Integer, Boolean> next = new HashMap<>();
+        for (MemberInfo member : members) {
+            next.put(member.id, member.inputMuted);
+            if (initial || member.id == session.getSelfId()) continue;
+            Boolean previous = lastMemberMuted.get(member.id);
+            if (previous != null && previous != member.inputMuted
+                    && eventSounds && sounds != null) {
+                sounds.memberMicClicked(member.inputMuted);
+            }
+        }
+        lastMemberMuted.clear();
+        lastMemberMuted.putAll(next);
+    }
+
+    /** Voice prompt when this client lands in a different channel. */
+    private void playSelfChannelChange() {
+        if (session == null) return;
+        int current = session.currentChannelId();
+        if (lastSelfChannelId == -1) {
+            lastSelfChannelId = current;
+            return;
+        }
+        if (current == lastSelfChannelId) return;
+        if (eventSounds && sounds != null) {
+            if (selfMoveRequested && current == requestedChannelId) sounds.channelSwitched();
+            else sounds.movedByOther();
+        }
+        lastSelfChannelId = current;
+        requestedChannelId = -1;
+        selfMoveRequested = false;
     }
 
     private static List<ChannelRow> flatten(List<ChannelInfo> channels, List<MemberInfo> members) {
@@ -650,12 +938,8 @@ public final class RoomActivity extends BaseActivity {
                 children.computeIfAbsent(channel.parentId, key -> new ArrayList<>()).add(channel);
             }
         }
-        java.util.Comparator<ChannelInfo> order = (left, right) -> {
-            int result = Integer.compare(left.order, right.order);
-            return result != 0 ? result : left.name.compareToIgnoreCase(right.name);
-        };
-        roots.sort(order);
-        for (List<ChannelInfo> list : children.values()) list.sort(order);
+        sortSiblings(roots);
+        for (List<ChannelInfo> list : children.values()) sortSiblings(list);
 
         List<ChannelRow> channelRows = new ArrayList<>();
         Set<Integer> visited = new HashSet<>();
@@ -696,6 +980,11 @@ public final class RoomActivity extends BaseActivity {
 
     private void joinChannel(ChannelInfo channel) {
         if (channel == null) return;
+        // Tapping the row of the channel we are already in is not a join: it
+        // used to send a duplicate move, and a failure there erased the saved
+        // password. A pending join / password dialog must also swallow repeats.
+        if (session != null && channel.id == session.currentChannelId()) return;
+        if (joiningChannel || channelPasswordDialogOpen) return;
         if (channel.isSpacer()) {
             Toast.makeText(this, R.string.spacer_channel, Toast.LENGTH_SHORT).show();
             return;
@@ -704,7 +993,7 @@ public final class RoomActivity extends BaseActivity {
             joinOnWorker(channel, "", false);
             return;
         }
-        String remembered = Ts3App.get().channelPassword(channel.id);
+        String remembered = Ts3App.get().channelPassword(serverKey(), channel.id);
         if (!remembered.isEmpty()) {
             joinOnWorker(channel, remembered, true);
             return;
@@ -713,6 +1002,7 @@ public final class RoomActivity extends BaseActivity {
     }
 
     private void promptChannelPassword(ChannelInfo channel) {
+        channelPasswordDialogOpen = true;
         EditText input = new EditText(this);
         input.setHint("Channel password");
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
@@ -723,25 +1013,95 @@ public final class RoomActivity extends BaseActivity {
                 .setPositiveButton("Join",
                         (dialog, which) -> joinOnWorker(channel, input.getText().toString(), false))
                 .setNegativeButton(android.R.string.cancel, null)
+                .setOnDismissListener(dialog -> channelPasswordDialogOpen = false)
                 .show();
     }
 
+    private void pickAvatar() {
+        Intent pick = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        pick.setType("image/*");
+        try {
+            startActivityForResult(pick, REQUEST_AVATAR);
+        } catch (Throwable first) {
+            Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+            fallback.setType("image/*");
+            fallback.addCategory(Intent.CATEGORY_OPENABLE);
+            try {
+                startActivityForResult(Intent.createChooser(fallback,
+                        getString(R.string.change_avatar)), REQUEST_AVATAR);
+            } catch (Throwable second) {
+                Toast.makeText(this, R.string.avatar_picker_missing, Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_AVATAR && resultCode == RESULT_OK
+                && data != null && data.getData() != null) {
+            uploadAvatar(data.getData());
+        }
+    }
+
+    private void uploadAvatar(Uri uri) {
+        Toast.makeText(this, R.string.avatar_preparing, Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                byte[] data = AvatarUploader.prepare(this, uri);
+                session.uploadAvatar(data);
+                runOnUiThread(() -> {
+                    MemberInfo self = session.getMember(session.getSelfId());
+                    if (self != null && avatars != null) avatars.invalidate(self.uniqueId);
+                    refreshDirectory();
+                    Toast.makeText(this, R.string.avatar_uploaded, Toast.LENGTH_SHORT).show();
+                });
+            } catch (Throwable error) {
+                runOnUiThread(() -> {
+                    String detail = messageOf(error);
+                    if (eventAdapter != null) {
+                        eventAdapter.add(new SessionEvent(SessionEvent.ERROR,
+                                "Avatar upload failed: " + detail));
+                    }
+                    Toast.makeText(this,
+                            getString(R.string.avatar_upload_failed, detail),
+                            Toast.LENGTH_LONG).show();
+                });
+            }
+        }, "ts3-avatar-upload").start();
+    }
+
     private void joinOnWorker(ChannelInfo channel, String password, boolean remembered) {
+        if (joiningChannel) return;
+        joiningChannel = true;
+        requestedChannelId = channel.id;
+        selfMoveRequested = true;
         new Thread(() -> {
             try {
                 session.joinChannel(channel.id, password);
                 if (channel.password && !password.isEmpty()) {
-                    Ts3App.get().rememberChannelPassword(channel.id, password);
+                    Ts3App.get().rememberChannelPassword(serverKey(), channel.id, password);
                 }
-                runOnUiThread(() -> Toast.makeText(this,
-                        getString(R.string.joined_channel, channel.name),
-                        Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> joiningChannel = false);
+                // Channel switches are silent: the selected row and the
+                // header update are the confirmation.
             } catch (Throwable error) {
-                if (channel.password) Ts3App.get().forgetChannelPassword(channel.id);
+                boolean invalidPassword = error instanceof CommandException
+                        && ((CommandException) error).getErrorId()
+                        == ERROR_INVALID_CHANNEL_PASSWORD;
+                // Only a rejected remembered password is discarded. A timeout,
+                // a permission error or a duplicate move must not wipe it.
+                if (invalidPassword && remembered && channel.password) {
+                    Ts3App.get().forgetChannelPassword(serverKey(), channel.id);
+                }
+                requestedChannelId = -1;
+                selfMoveRequested = false;
+                final boolean rejectedPassword = invalidPassword && remembered;
                 runOnUiThread(() -> {
+                    joiningChannel = false;
                     eventAdapter.add(new SessionEvent(SessionEvent.ERROR,
                             "Join failed: " + messageOf(error)));
-                    if (channel.password && remembered) {
+                    if (channel.password && rejectedPassword) {
                         // The remembered password was rejected by this server.
                         promptChannelPassword(channel);
                     }
@@ -750,13 +1110,115 @@ public final class RoomActivity extends BaseActivity {
         }, "ts3-join").start();
     }
 
+    private void loadMemberAudioSettings() {
+        android.content.SharedPreferences prefs = getSharedPreferences("ts3", MODE_PRIVATE);
+        for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+            String key = entry.getKey();
+            if (key.startsWith("memberVol:") && entry.getValue() instanceof Integer) {
+                memberVolumes.put(key.substring("memberVol:".length()),
+                        (Integer) entry.getValue());
+            } else if (key.startsWith("memberMute:")
+                    && Boolean.TRUE.equals(entry.getValue())) {
+                memberMuted.add(key.substring("memberMute:".length()));
+            }
+        }
+    }
+
+    private void applyMemberAudioSettings() {
+        if (session == null || voice == null) return;
+        for (MemberInfo member : session.getMembers()) {
+            String uid = member.uniqueId == null ? "" : member.uniqueId;
+            Integer saved = memberVolumes.get(uid);
+            voice.setClientVolume(member.id, saved == null ? 1f : saved / 100f);
+            voice.setClientMuted(member.id, memberMuted.contains(uid));
+        }
+    }
+
+    private void showMemberAudio(MemberInfo member) {
+        String uid = member.uniqueId == null ? "" : member.uniqueId;
+        int initial = memberVolumes.getOrDefault(uid, 100);
+        boolean initiallyMuted = memberMuted.contains(uid);
+        int padding = dp(20);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(padding, padding, padding, 0);
+
+        TextView value = new TextView(this);
+        value.setTextSize(13);
+        value.setText(getString(R.string.member_volume_value, initial));
+        box.addView(value);
+
+        SeekBar volume = new SeekBar(this);
+        volume.setMax(200);
+        volume.setProgress(initial);
+        box.addView(volume);
+
+        CheckBox mute = new CheckBox(this);
+        mute.setText(R.string.member_local_mute);
+        mute.setChecked(initiallyMuted);
+        box.addView(mute);
+
+        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                value.setText(getString(R.string.member_volume_value, progress));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+
+        new AlertDialog.Builder(this)
+                .setTitle(member.nickname)
+                .setView(box)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    int percent = volume.getProgress();
+                    boolean locallyMuted = mute.isChecked();
+                    if (!uid.isEmpty()) {
+                        memberVolumes.put(uid, percent);
+                        if (locallyMuted) memberMuted.add(uid);
+                        else memberMuted.remove(uid);
+                        android.content.SharedPreferences.Editor editor =
+                                getSharedPreferences("ts3", MODE_PRIVATE).edit();
+                        if (percent == 100) editor.remove("memberVol:" + uid);
+                        else editor.putInt("memberVol:" + uid, percent);
+                        if (locallyMuted) editor.putBoolean("memberMute:" + uid, true);
+                        else editor.remove("memberMute:" + uid);
+                        editor.apply();
+                    }
+                    voice.setClientVolume(member.id, percent / 100f);
+                    voice.setClientMuted(member.id, locallyMuted);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
     private void showMemberActions(MemberInfo member) {
-        if (member.id == session.getSelfId()) return;
-        String[] actions = {"Private message", "Poke"};
+        if (member.id == session.getSelfId()) {
+            new AlertDialog.Builder(this)
+                    .setTitle(member.nickname)
+                    .setItems(new String[]{getString(R.string.change_avatar)},
+                            (dialog, which) -> pickAvatar())
+                    .show();
+            return;
+        }
+        String[] actions = {
+                getString(R.string.member_audio),
+                getString(R.string.member_private_message),
+                getString(R.string.member_poke)
+        };
         new AlertDialog.Builder(this)
                 .setTitle(member.nickname)
                 .setItems(actions, (dialog, which) -> {
                     if (which == 0) {
+                        showMemberAudio(member);
+                    } else if (which == 1) {
                         privateTargetId = member.id;
                         privateTargetName = member.nickname;
                         chatTarget.setSelection(2);
@@ -821,6 +1283,7 @@ public final class RoomActivity extends BaseActivity {
             audio.stopMicrophone();
             voice.setMicrophoneMuted(true);
             updateMicrophoneButton();
+            if (eventSounds && sounds != null) sounds.microphoneMuted();
             return;
         }
         microphoneWanted = true;
@@ -829,6 +1292,9 @@ public final class RoomActivity extends BaseActivity {
             return;
         }
         startMicrophone();
+        if (audio.isMicrophoneRunning() && eventSounds && sounds != null) {
+            sounds.microphoneUnmuted();
+        }
     }
 
     private void startMicrophone() {
@@ -847,8 +1313,31 @@ public final class RoomActivity extends BaseActivity {
 
     private void updateMicrophoneButton() {
         boolean on = audio.isMicrophoneRunning();
-        microphoneButton.setText(on ? R.string.mic_on : R.string.mic_off);
-        microphoneButton.setTextColor(getColor(on ? R.color.talking : R.color.text));
+        microphoneButton.setImageResource(on ? R.drawable.ic_mic : R.drawable.ic_mic_off);
+        microphoneButton.setBackgroundResource(on ? R.drawable.bg_mic_fab_on : R.drawable.bg_mic_fab);
+        microphoneButton.setImageTintList(ColorStateList.valueOf(
+                getColor(on ? R.color.accent : R.color.background_deep)));
+        microphoneButton.setContentDescription(getString(on ? R.string.mic_on : R.string.mic_off));
+    }
+
+    private void selectSettingsPage(TextView[] tabs, LinearLayout[] pages, int index) {
+        for (int i = 0; i < pages.length; i++) {
+            boolean active = i == index;
+            pages[i].setVisibility(active ? View.VISIBLE : View.GONE);
+            tabs[i].setTextColor(getColor(active ? R.color.accent : R.color.muted));
+            tabs[i].setBackgroundResource(active ? R.drawable.bg_filter_active : 0);
+        }
+        // A shorter page must start at its top instead of inheriting the scroll
+        // position of the previous page.
+        tabs[index].post(() -> {
+            android.view.ViewParent parent = tabs[index].getParent();
+            while (parent != null && !(parent instanceof android.widget.ScrollView)) {
+                parent = parent.getParent();
+            }
+            if (parent instanceof android.widget.ScrollView) {
+                ((android.widget.ScrollView) parent).scrollTo(0, 0);
+            }
+        });
     }
 
     private void showSettings() {
@@ -857,10 +1346,61 @@ public final class RoomActivity extends BaseActivity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(padding, padding, padding, 0);
 
+        // Four short pages instead of one long scroll: output, microphone,
+        // denoise and general. Every control still lives in the same dialog, so
+        // OK/Cancel keep applying the whole form at once.
+        final LinearLayout outputPage = new LinearLayout(this);
+        outputPage.setOrientation(LinearLayout.VERTICAL);
+        final LinearLayout micPage = new LinearLayout(this);
+        micPage.setOrientation(LinearLayout.VERTICAL);
+        final LinearLayout denoisePage = new LinearLayout(this);
+        denoisePage.setOrientation(LinearLayout.VERTICAL);
+        final LinearLayout generalPage = new LinearLayout(this);
+        generalPage.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout settingsTabs = new LinearLayout(this);
+        settingsTabs.setOrientation(LinearLayout.HORIZONTAL);
+        settingsTabs.setBackgroundResource(R.drawable.bg_chip);
+        final LinearLayout[] settingsPages = {outputPage, micPage, denoisePage, generalPage};
+        final TextView[] settingsTabViews = new TextView[4];
+        String[] settingsTabTitles = {
+                getString(R.string.settings_tab_output),
+                getString(R.string.settings_tab_mic),
+                getString(R.string.settings_tab_denoise),
+                getString(R.string.settings_tab_general)
+        };
+        for (int i = 0; i < settingsPages.length; i++) {
+            TextView tab = new TextView(this);
+            tab.setText(settingsTabTitles[i]);
+            tab.setTextSize(11);
+            tab.setGravity(android.view.Gravity.CENTER);
+            tab.setTag(i);
+            tab.setTextColor(getColor(i == 0 ? R.color.accent : R.color.muted));
+            tab.setBackgroundResource(i == 0 ? R.drawable.bg_filter_active : 0);
+            final int index = i;
+            tab.setOnClickListener(view -> selectSettingsPage(settingsTabViews, settingsPages, index));
+            settingsTabs.addView(tab, new LinearLayout.LayoutParams(0, dp(44), 1f));
+            settingsTabViews[i] = tab;
+        }
+        box.addView(settingsTabs);
+        box.addView(outputPage);
+        box.addView(micPage);
+        box.addView(denoisePage);
+        box.addView(generalPage);
+        micPage.setVisibility(View.GONE);
+        denoisePage.setVisibility(View.GONE);
+        generalPage.setVisibility(View.GONE);
+
+        Button avatarButton = new Button(this);
+        avatarButton.setText(R.string.change_avatar);
+        avatarButton.setAllCaps(false);
+        avatarButton.setTextSize(13);
+        generalPage.addView(avatarButton);
+
         TextView languageLabel = new TextView(this);
         languageLabel.setText(R.string.language);
         languageLabel.setTextSize(13);
-        box.addView(languageLabel);
+        generalPage.addView(languageLabel);
 
         RadioGroup languages = new RadioGroup(this);
         languages.setOrientation(RadioGroup.HORIZONTAL);
@@ -874,7 +1414,7 @@ public final class RoomActivity extends BaseActivity {
         languages.addView(english);
         if ("en".equals(AppLanguage.get(this))) english.setChecked(true);
         else chinese.setChecked(true);
-        box.addView(languages);
+        generalPage.addView(languages);
 
         TextView label = new TextView(this);
         label.setText(R.string.settings_volume);
@@ -882,13 +1422,13 @@ public final class RoomActivity extends BaseActivity {
         SeekBar volume = new SeekBar(this);
         volume.setMax(200);
         volume.setProgress(Math.round(voice.getVolume() * 100f));
-        box.addView(label);
-        box.addView(volume);
+        outputPage.addView(label);
+        outputPage.addView(volume);
 
         TextView micGainLabel = new TextView(this);
         micGainLabel.setTextSize(13);
         micGainLabel.setText(getString(R.string.mic_gain, Math.round(audio.getMicGain() * 100)));
-        box.addView(micGainLabel);
+        micPage.addView(micGainLabel);
         SeekBar micGain = new SeekBar(this);
         micGain.setMax(200);
         micGain.setProgress(Math.round(audio.getMicGain() * 100));
@@ -907,124 +1447,25 @@ public final class RoomActivity extends BaseActivity {
             public void onStopTrackingTouch(SeekBar seekBar) {
             }
         });
-        box.addView(micGain);
+        micPage.addView(micGain);
 
         TextView eqTitle = new TextView(this);
         eqTitle.setText(R.string.mic_eq);
         eqTitle.setTextSize(13);
-        box.addView(eqTitle);
-        addEqBand(box, R.string.mic_eq_low, 0);
-        addEqBand(box, R.string.mic_eq_mid, 1);
-        addEqBand(box, R.string.mic_eq_high, 2);
+        micPage.addView(eqTitle);
+        addEqBand(micPage, R.string.mic_eq_low, 0);
+        addEqBand(micPage, R.string.mic_eq_mid, 1);
+        addEqBand(micPage, R.string.mic_eq_high, 2);
 
         // Master switch first: it decides whether any denoising runs, and the
         // model list under it only matters while it is on.
         CheckBox noiseSuppression = new CheckBox(this);
         noiseSuppression.setText(R.string.noise_suppression);
         noiseSuppression.setChecked(audio.isNoiseSuppressionEnabled());
-        box.addView(noiseSuppression);
+        denoisePage.addView(noiseSuppression);
 
-        // The whole model section only exists while denoising is enabled: with the
-        // master switch off there is no model to choose and no parameter to tune.
-        LinearLayout modelGroup = new LinearLayout(this);
-        modelGroup.setOrientation(LinearLayout.VERTICAL);
-
-        TextView modelLabel = new TextView(this);
-        modelLabel.setText(R.string.denoise_model);
-        modelGroup.addView(modelLabel);
-        RadioGroup models = new RadioGroup(this);
-        models.setOrientation(RadioGroup.VERTICAL);
-        RadioButton rnnoiseModel = new RadioButton(this);
-        rnnoiseModel.setId(View.generateViewId());
-        rnnoiseModel.setText(R.string.model_rnnoise);
-        models.addView(rnnoiseModel);
-        RadioButton deepFilterModel = new RadioButton(this);
-        deepFilterModel.setId(View.generateViewId());
-        boolean deepFilterAvailable = DeepFilterNet.isAvailable();
-        deepFilterModel.setText(deepFilterAvailable
-                ? R.string.model_deepfilter : R.string.model_unavailable);
-        deepFilterModel.setEnabled(deepFilterAvailable);
-        models.addView(deepFilterModel);
-        RadioButton pureVoxModel = new RadioButton(this);
-        pureVoxModel.setId(View.generateViewId());
-        boolean pureVoxAvailable = PureVoxDenoiser.isAssetPresent(this);
-        pureVoxModel.setText(pureVoxAvailable
-                ? R.string.model_purevox : R.string.model_purevox_missing);
-        pureVoxModel.setEnabled(pureVoxAvailable);
-        models.addView(pureVoxModel);
-        RadioButton dfsmnModel = new RadioButton(this);
-        dfsmnModel.setId(View.generateViewId());
-        boolean dfsmnAvailable = DfsmnDenoiser.isAssetPresent(this);
-        dfsmnModel.setText(dfsmnAvailable
-                ? R.string.model_dfsmn : R.string.model_dfsmn_missing);
-        dfsmnModel.setEnabled(dfsmnAvailable);
-        models.addView(dfsmnModel);
-        if (pureVoxAvailable && AndroidAudioEngine.MODEL_PUREVOX.equals(audio.getDenoiseModel())) {
-            pureVoxModel.setChecked(true);
-        } else if (dfsmnAvailable && AndroidAudioEngine.MODEL_DFSMN.equals(audio.getDenoiseModel())) {
-            dfsmnModel.setChecked(true);
-        } else if (deepFilterAvailable
-                && AndroidAudioEngine.MODEL_DEEPFILTER.equals(audio.getDenoiseModel())) {
-            deepFilterModel.setChecked(true);
-        } else {
-            rnnoiseModel.setChecked(true);
-        }
-        modelGroup.addView(models);
-        box.addView(modelGroup);
-
-        // Each model owns its own controls: the two groups below are shown only
-        // while that model is selected, so the panel never mixes RNNoise sliders
-        // with DFN3 ones. PureVox and DFSMN have no runtime knobs of their own.
-        LinearLayout dfnGroup = new LinearLayout(this);
-        dfnGroup.setOrientation(LinearLayout.VERTICAL);
-
-        TextView dfnAttenLabel = new TextView(this);
-        dfnAttenLabel.setText(getString(R.string.dfn_attenuation,
-                Math.round(audio.getDfnAttenuationDb())));
-        dfnGroup.addView(dfnAttenLabel);
-        SeekBar dfnAtten = new SeekBar(this);
-        dfnAtten.setMax(40);
-        dfnAtten.setProgress(Math.round(audio.getDfnAttenuationDb()));
-        dfnAtten.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                dfnAttenLabel.setText(getString(R.string.dfn_attenuation, progress));
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-            }
-        });
-        dfnGroup.addView(dfnAtten);
-
-        TextView dfnPostLabel = new TextView(this);
-        int initialPost = Math.round(audio.getDfnPostFilter() / 0.05f * 100f);
-        dfnPostLabel.setText(getString(R.string.dfn_postfilter, initialPost));
-        dfnGroup.addView(dfnPostLabel);
-        SeekBar dfnPost = new SeekBar(this);
-        dfnPost.setMax(100);
-        dfnPost.setProgress(initialPost);
-        dfnPost.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                dfnPostLabel.setText(getString(R.string.dfn_postfilter, progress));
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-            }
-        });
-        dfnGroup.addView(dfnPost);
-        box.addView(dfnGroup);
-
+        // RNNoise is the only bundled denoiser; its two sliders are the whole
+        // model section.
         LinearLayout rnGroup = new LinearLayout(this);
         rnGroup.setOrientation(LinearLayout.VERTICAL);
 
@@ -1073,31 +1514,21 @@ public final class RoomActivity extends BaseActivity {
             }
         });
         rnGroup.addView(rnGate);
-        box.addView(rnGroup);
+        denoisePage.addView(rnGroup);
 
-        // One master switch decides whether any denoising runs. While it is off the
-        // model list and every model's parameters are hidden, so there is nothing
-        // to configure; turning it on reveals the list, and the selected model's
-        // own sliders with it.
-        Runnable syncModelControls = () -> {
-            boolean on = noiseSuppression.isChecked();
-            modelGroup.setVisibility(on ? View.VISIBLE : View.GONE);
-            rnGroup.setVisibility(on && rnnoiseModel.isChecked() ? View.VISIBLE : View.GONE);
-            dfnGroup.setVisibility(on && deepFilterModel.isChecked() ? View.VISIBLE : View.GONE);
-        };
-        models.setOnCheckedChangeListener((group, checkedId) -> syncModelControls.run());
-        noiseSuppression.setOnCheckedChangeListener((button, checked) -> syncModelControls.run());
-        syncModelControls.run();
+        noiseSuppression.setOnCheckedChangeListener((button, checked) ->
+                rnGroup.setVisibility(checked ? View.VISIBLE : View.GONE));
+        rnGroup.setVisibility(noiseSuppression.isChecked() ? View.VISIBLE : View.GONE);
 
         CheckBox eventSoundsBox = new CheckBox(this);
         eventSoundsBox.setText(R.string.event_sounds);
         eventSoundsBox.setChecked(eventSounds);
-        box.addView(eventSoundsBox);
+        outputPage.addView(eventSoundsBox);
 
         TextView eventVolumeLabel = new TextView(this);
         eventVolumeLabel.setTextSize(13);
         eventVolumeLabel.setText(getString(R.string.event_sound_volume, eventSoundVolume));
-        box.addView(eventVolumeLabel);
+        outputPage.addView(eventVolumeLabel);
         SeekBar eventVolume = new SeekBar(this);
         eventVolume.setMax(100);
         eventVolume.setProgress(eventSoundVolume);
@@ -1122,58 +1553,58 @@ public final class RoomActivity extends BaseActivity {
                 sounds.setVolume(eventSoundVolume / 100f);
             }
         });
-        box.addView(eventVolume);
+        outputPage.addView(eventVolume);
 
         TextView outputLabel = new TextView(this);
         outputLabel.setText(R.string.audio_output);
         outputLabel.setTextSize(13);
-        box.addView(outputLabel);
+        outputPage.addView(outputLabel);
         Spinner outputSpinner = new Spinner(this);
         ArrayAdapter<CharSequence> outputAdapter = ArrayAdapter.createFromResource(
                 this, R.array.audio_output_options, android.R.layout.simple_spinner_item);
         outputAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         outputSpinner.setAdapter(outputAdapter);
         outputSpinner.setSelection(clampRoute(audio.getOutputRoute(), 0, 4));
-        box.addView(outputSpinner);
+        outputPage.addView(outputSpinner);
 
         TextView inputLabel = new TextView(this);
         inputLabel.setText(R.string.audio_input);
         inputLabel.setTextSize(13);
-        box.addView(inputLabel);
+        micPage.addView(inputLabel);
         Spinner inputSpinner = new Spinner(this);
         ArrayAdapter<CharSequence> inputAdapter = ArrayAdapter.createFromResource(
                 this, R.array.audio_input_options, android.R.layout.simple_spinner_item);
         inputAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         inputSpinner.setAdapter(inputAdapter);
         inputSpinner.setSelection(clampRoute(audio.getInputRoute(), 0, 2));
-        box.addView(inputSpinner);
+        micPage.addView(inputSpinner);
 
         CheckBox voiceOptimization = new CheckBox(this);
         voiceOptimization.setText(R.string.voice_optimization);
         voiceOptimization.setChecked(audio.isVoiceOptimization());
-        box.addView(voiceOptimization);
+        micPage.addView(voiceOptimization);
 
         CheckBox qqVoice = new CheckBox(this);
         qqVoice.setText(R.string.qq_voice_mode);
         qqVoice.setChecked(audio.isQqVoiceMode());
-        box.addView(qqVoice);
+        micPage.addView(qqVoice);
 
         CheckBox rawMicrophone = new CheckBox(this);
         rawMicrophone.setText(R.string.raw_microphone);
         rawMicrophone.setChecked(audio.isRawMicrophone());
-        box.addView(rawMicrophone);
+        micPage.addView(rawMicrophone);
 
         // One switch for the whole background story: the foreground service, the
         // screen-off wake lock and the Wi-Fi lock all follow it.
         CheckBox keepAliveBox = new CheckBox(this);
         keepAliveBox.setText(R.string.keep_alive_setting);
         keepAliveBox.setChecked(KeepAlive.isEnabled(this));
-        box.addView(keepAliveBox);
+        generalPage.addView(keepAliveBox);
 
         android.widget.ScrollView settingsScroll = new android.widget.ScrollView(this);
         settingsScroll.addView(box);
 
-        new AlertDialog.Builder(this)
+        AlertDialog settingsDialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.settings)
                 .setView(settingsScroll)
                 .setNeutralButton(R.string.about, (dialog, which) -> startActivity(
@@ -1191,20 +1622,6 @@ public final class RoomActivity extends BaseActivity {
                     audio.setNoiseSuppressionEnabled(noiseSuppression.isChecked());
                     audio.setRnnoiseWet(rnWet.getProgress() / 100f);
                     audio.setRnnoiseGate(rnGate.getProgress() / 100f);
-                    String selectedModel = pureVoxModel.isChecked()
-                            ? AndroidAudioEngine.MODEL_PUREVOX
-                            : dfsmnModel.isChecked()
-                                    ? AndroidAudioEngine.MODEL_DFSMN
-                                    : deepFilterModel.isChecked()
-                                            ? AndroidAudioEngine.MODEL_DEEPFILTER
-                                            : AndroidAudioEngine.MODEL_RNNOISE;
-                    boolean modelChanged = !selectedModel.equals(audio.getDenoiseModel());
-                    boolean dfnChanged = Math.round(audio.getDfnAttenuationDb()) != dfnAtten.getProgress()
-                            || Math.round(audio.getDfnPostFilter() / 0.05f * 100f)
-                            != dfnPost.getProgress();
-                    audio.setDenoiseModel(selectedModel);
-                    audio.setDfnAttenuationDb(dfnAtten.getProgress());
-                    audio.setDfnPostFilter(dfnPost.getProgress() / 100f * 0.05f);
                     int newOutput = outputSpinner.getSelectedItemPosition();
                     int newInput = inputSpinner.getSelectedItemPosition();
                     if (newInput == AndroidAudioEngine.INPUT_BT_CALL
@@ -1235,9 +1652,6 @@ public final class RoomActivity extends BaseActivity {
                             .putInt("eqLow", Math.round(audio.getEqLowDb()))
                             .putInt("eqMid", Math.round(audio.getEqMidDb()))
                             .putInt("eqHigh", Math.round(audio.getEqHighDb()))
-                            .putString("denoiseModel", selectedModel)
-                            .putInt("dfnAttenDb", dfnAtten.getProgress())
-                            .putInt("dfnPostFilter", dfnPost.getProgress())
                             .putInt("audioOutputRoute", newOutput)
                             .putInt("audioInputRoute", newInput)
                             .putBoolean("voiceOptimization", voiceOptimization.isChecked())
@@ -1245,7 +1659,7 @@ public final class RoomActivity extends BaseActivity {
                             .putBoolean("rawMicrophone", rawMicrophone.isChecked())
                             .apply();
                     if (bluetoothRoute) ensureBluetoothPermission();
-                    if ((modelChanged || dfnChanged || rawChanged) && microphoneWanted
+                    if (rawChanged && microphoneWanted
                             && audio.isMicrophoneRunning()) {
                         audio.stopMicrophone();
                         startMicrophone();
@@ -1272,7 +1686,12 @@ public final class RoomActivity extends BaseActivity {
                     if (!previous.equals(selected)) recreate();
                 })
                 .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .create();
+        avatarButton.setOnClickListener(view -> {
+            settingsDialog.dismiss();
+            pickAvatar();
+        });
+        settingsDialog.show();
     }
 
     /**
@@ -1314,12 +1733,18 @@ public final class RoomActivity extends BaseActivity {
         voice.setSpeakerMuted(muted);
         if (!muted) audio.startPlayback();
         updateSpeakerButton();
+        if (eventSounds && sounds != null) {
+            if (muted) sounds.speakerMuted();
+            else sounds.speakerResumed();
+        }
     }
 
     private void updateSpeakerButton() {
         boolean on = !voice.isSpeakerMuted();
-        speakerButton.setText(on ? R.string.speaker_on : R.string.speaker_off);
-        speakerButton.setTextColor(getColor(on ? R.color.text : R.color.danger));
+        speakerButton.setImageResource(on ? R.drawable.ic_speaker : R.drawable.ic_speaker_off);
+        speakerButton.setImageTintList(ColorStateList.valueOf(
+                getColor(on ? R.color.text : R.color.danger)));
+        speakerButton.setContentDescription(getString(on ? R.string.speaker_on : R.string.speaker_off));
     }
 
     private boolean hasMicrophonePermission() {
@@ -1378,12 +1803,19 @@ public final class RoomActivity extends BaseActivity {
     }
 
     private void leave() {
+        if (leaving) return;
+        leaving = true;
+        if (eventSounds && sounds != null) sounds.disconnected();
         KeepAlive.stop(this);
         session.setListener(null);
         audio.stopMicrophone();
         audio.stopPlayback();
         session.disconnect();
-        finish();
+        // The prompt is about 0.95 s long; keep the activity (and SoundPool)
+        // alive until it has played instead of cutting it off in onDestroy.
+        talkHandler.postDelayed(() -> {
+            if (!isFinishing()) finish();
+        }, 1100L);
     }
 
     private static String messageOf(Throwable error) {

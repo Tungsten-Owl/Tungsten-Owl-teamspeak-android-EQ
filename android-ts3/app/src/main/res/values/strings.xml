@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ts3移动端</string>
+    <string name="app_name">TS3 MOBILE</string>
     <string name="random_nickname">用户%1$d</string>
     <string name="channel">默认频道（可选）</string>
     <string name="channel_locked">已加密</string>
@@ -30,7 +30,7 @@
     <string name="language">语言</string>
     <string name="leave">退出</string>
     <string name="main_subtitle">TeamSpeak 3 安卓客户端</string>
-    <string name="main_title">ts3移动端</string>
+    <string name="main_title">TS3 MOBILE</string>
     <string name="member_away">离开</string>
     <string name="member_online">在线</string>
     <string name="member_self">（我）</string>
@@ -64,7 +64,7 @@
     <string name="relay_port">中继端口</string>
     <string name="relay_token">中继令牌</string>
     <string name="room_status">%1$s · %2$s · %3$d 个频道 · %4$d 位成员 · 客户端 %5$d</string>
-    <string name="room_title">ts3移动端</string>
+    <string name="room_title">TS3 MOBILE</string>
     <string name="send">发送</string>
     <string name="server_password">服务器密码（可选）</string>
     <string name="server_target">服务器</string>
@@ -134,22 +134,87 @@
     <string name="about">关于</string>
     <string name="splash_loading">正在载入…</string>
     <string name="about_back">返回</string>
-    <string name="about_hint">←　向左滑动，开始连接</string>
+    <string name="about_hint">向左滑走，开始连接</string>
     <string name="about_body"><![CDATA[
-<b>ts3移动端</b>　版本 %1$s<br/><br/>
+<b>ts3移动端</b>　版本 %1$s<br/><br/><font color="#C6FF3D"><b>01 / DISCLAIMER</b></font><br/>
 本软件基于 <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak">WebSpeak</a> 项目的代码修改而来，仓库与部分设计同源；本客户端是原生 Android 实现，直连 TeamSpeak 服务器。<br/><br/>
 <b>本软件未获得 TeamSpeak 官方授权</b>，与原项目及其作者没有隶属或代理关系，也不代表原项目的立场。需要官方支持时，请使用原项目发布的版本。<br/><br/>
-<b>感谢协助人员</b><br/>
+<font color="#C6FF3D"><b>02 / THANKS</b></font><br/><b>感谢协助人员</b><br/>
 <a href="https://github.com/lishang999">github.com/lishang999</a><br/>
-<a href="https://github.com/akatsuki-misaki">github.com/akatsuki-misaki</a><br/>
+<a href="https://github.com/herontirel">github.com/herontirel</a><br/>
 <a href="https://github.com/Tungsten-Owl">github.com/Tungsten-Owl</a><br/>
 <a href="https://github.com/hyb-oyqq">github.com/hyb-oyqq</a><br/><br/>
 <b>特别鸣谢</b><br/>
 <a href="https://space.bilibili.com/38556474">space.bilibili.com/38556474</a><br/>
 <a href="https://space.bilibili.com/38958171">space.bilibili.com/38958171</a><br/><br/>
-<b>项目鸣谢</b><br/>
+<font color="#C6FF3D"><b>03 / OPEN SOURCE</b></font><br/><b>项目鸣谢</b><br/>
 <a href="https://github.com/HoneyBBQ/teamspeak-js">HoneyBBQ/teamspeak-js</a><br/>
 <a href="https://github.com/EchoSixHIYA/WebSpeak-client-for-TeamSpeak">EchoSixHIYA/WebSpeak-client-for-TeamSpeak</a><br/><br/>
-内置 AI 降噪模型来自各自的开源项目，授权随模型文件，详见项目内的模型说明。
+<font color="#C6FF3D"><b>04 / LICENSE</b></font><br/>本仓库以 AGPL-3.0-only 发布；修改、分发或通过网络提供服务时，请同样以 AGPL 开放对应源代码。<br/><br/>内置 AI 降噪模型来自各自的开源项目，授权随模型文件，详见项目内的模型说明。
 ]]></string>
+
+    <string name="connect_eyebrow">CONNECT / DIRECT</string>
+    <string name="connect_title">连接服务器</string>
+    <string name="connect_lead">直连 TeamSpeak 3</string>
+    <string name="required_label">必需</string>
+    <string name="display_name_label">显示名称</string>
+    <string name="server_password_hint">留空则不需要</string>
+    <string name="privilege_key_hint">可选 · 权限密钥</string>
+    <string name="optional_label">可选</string>
+    <string name="advanced_label">身份与中继</string>
+    <string name="ready_status">● 就绪 · 身份已保存</string>
+    <string name="filter_all">全部</string>
+    <string name="filter_talking">在说话</string>
+    <string name="filter_muted">静音</string>
+    <string name="about_version_format">VERSION %1$s</string>
+
+    <string name="room_meta">ROOM / 01 · %1$s</string>
+
+    <string name="channel_people_format">%1$d 人</string>
+    <string name="channel_people_max_format">%1$d / %2$d 人</string>
+    <string name="channel_default">默认</string>
+    <string name="channel_active">有人说话</string>
+    <string name="connect_busy">正在连接…</string>
+
+    <string name="change_avatar">更换头像</string>
+    <string name="avatar_preparing">正在处理头像…</string>
+    <string name="avatar_uploaded">头像已更新</string>
+    <string name="avatar_upload_failed">头像上传失败：%1$s</string>
+    <string name="avatar_picker_missing">没有可用的图片选择器</string>
+
+    <string name="member_audio">音量 / 静音</string>
+    <string name="member_private_message">私聊</string>
+    <string name="member_poke">戳一戳</string>
+    <string name="member_volume_value">单独音量：%1$d%%</string>
+    <string name="member_local_mute">本地静音（只影响自己）</string>
+
+    <string name="avatar_missing">头像缺失：%1$s（无 UID，无法定位头像文件）</string>
+    <string name="avatar_download_failed">头像下载失败：%1$s（第 %2$d/%3$d 次，将重试）</string>
+    <string name="avatar_download_failed_final">头像下载失败：%1$s（已放弃）</string>
+    <string name="avatar_error_no_image">没有选择图片</string>
+    <string name="avatar_error_read">无法读取这张图片</string>
+    <string name="avatar_error_decode">无法解码这张图片</string>
+    <string name="avatar_error_too_large">压缩后仍超过 200 KB，请换一张小一点的图片</string>
+    <string name="avatar_error_open">无法打开图片</string>
+
+    <string name="identity_confirm_title_1">新建身份？</string>
+    <string name="identity_confirm_message_1">将生成全新的 TS3 身份，当前身份不会自动保留。确定继续？</string>
+    <string name="identity_confirm_title_2">再次确认</string>
+    <string name="identity_confirm_message_2">旧身份里的服务器权限、好友关系和头像都带不过去。仍要继续？</string>
+    <string name="identity_confirm_title_3">最后确认</string>
+    <string name="identity_confirm_message_3">此操作无法撤销。现在生成新身份？</string>
+    <string name="identity_confirm_continue">继续</string>
+    <string name="identity_confirm_generate">生成新身份</string>
+
+    <string name="settings_tab_output">输出</string>
+    <string name="settings_tab_mic">麦克风</string>
+    <string name="settings_tab_denoise">降噪</string>
+    <string name="settings_tab_general">通用</string>
+
+    <string name="about_disclaimer_1">本客户端基于 WebSpeak 项目的代码修改而来，仓库与部分设计同源；它是原生 Android 实现，直连 TeamSpeak 服务器，不经过 WebSpeak 网关、WebSocket 或 HTTP。</string>
+    <string name="about_disclaimer_2">本软件未获得 TeamSpeak 官方授权，也未获得 WebSpeak 授权；与原项目及其作者没有隶属或代理关系，也不代表原项目立场。需要官方支持时，请使用原项目发布的版本。</string>
+    <string name="about_open_source_1">ts3j · RNNoise 0.2 · DeepFilterNet3 · lightweight-denoise-48k · DFSMN · Concentus Opus · ONNX Runtime。各组件遵循其原始许可证，授权随模型文件分发。</string>
+    <string name="about_open_source_2">界面与原生层：minSdk 26 / targetSdk 35，无 AndroidX，16 KB 页对齐。</string>
+    <string name="about_license">本仓库以 AGPL-3.0-only 发布。修改、分发或通过网络提供服务时，请同样以 AGPL 开放对应源代码。</string>
+    <string name="about_version_line_format">VERSION %1$s · BUILD %2$d · %3$s</string>
 </resources>

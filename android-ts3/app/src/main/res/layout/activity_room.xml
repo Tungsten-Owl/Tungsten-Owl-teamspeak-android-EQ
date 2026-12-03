@@ -1,179 +1,600 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/room_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_app"
-    android:orientation="vertical">
+    android:background="@drawable/bg_app">
 
     <LinearLayout
-        android:id="@+id/room_top_bar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_top_bar"
-        android:orientation="vertical"
-        android:paddingLeft="16dp"
-        android:paddingTop="10dp"
-        android:paddingRight="16dp"
-        android:paddingBottom="9dp">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/room_title"
+        <!-- command bar -->
+        <LinearLayout
+            android:id="@+id/room_top_bar"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:letterSpacing="0.02"
-            android:singleLine="true"
-            android:text="@string/app_name"
-            android:textColor="@color/text"
-            android:textSize="19sp"
-            android:textStyle="bold" />
+            android:layout_height="46dp"
+            android:background="@drawable/bg_ops"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="14dp"
+            android:paddingRight="4dp">
 
-        <TextView
-            android:id="@+id/room_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:textColor="@color/muted"
-            android:textSize="11.5sp" />
-    </LinearLayout>
+            <TextView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:background="@drawable/bg_logo"
+                android:gravity="center"
+                android:text="T"
+                android:textColor="#0A0F04"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
-    <TabHost
-        android:id="@android:id/tabhost"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:letterSpacing="0.18"
+                android:text="TS3 // MOBILE"
+                android:textColor="#B8C5AE"
+                android:textSize="9sp"
+                android:textStyle="bold" />
 
+            <TextView
+                android:id="@+id/room_ping"
+                android:layout_width="wrap_content"
+                android:layout_height="24dp"
+                android:layout_marginLeft="10dp"
+                android:background="@drawable/bg_ping"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:letterSpacing="0.08"
+                android:paddingLeft="7dp"
+                android:paddingRight="7dp"
+                android:text="-- MS"
+                android:textColor="@color/accent"
+                android:textSize="9sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/room_speaker"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/speaker_on"
+                android:padding="10dp"
+                android:src="@drawable/ic_speaker"
+                android:tint="@color/text" />
+
+            <ImageButton
+                android:id="@+id/room_settings"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/settings"
+                android:padding="10dp"
+                android:src="@drawable/ic_settings"
+                android:tint="@color/muted" />
+
+            <ImageButton
+                android:id="@+id/room_leave"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/leave"
+                android:padding="10dp"
+                android:src="@drawable/ic_leave"
+                android:tint="@color/danger" />
+        </LinearLayout>
+
+        <!-- room header -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical">
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingLeft="18dp"
+            android:paddingTop="12dp"
+            android:paddingRight="18dp">
 
-            <TabWidget
-                android:id="@android:id/tabs"
+            <TextView
+                android:id="@+id/room_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="#1a0f30" />
+                android:ellipsize="end"
+                android:letterSpacing="0.18"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:textColor="@color/muted"
+                android:textSize="9sp"
+                android:textStyle="bold" />
 
-            <FrameLayout
-                android:id="@android:id/tabcontent"
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/room_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:letterSpacing="-0.035"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="@string/app_name"
+                    android:textColor="@color/text"
+                    android:textSize="34sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="10dp"
+                    android:gravity="right"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/room_count"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:includeFontPadding="false"
+                        android:text="00"
+                        android:textColor="@color/accent"
+                        android:textSize="28sp" />
+
+                    <TextView
+                        android:id="@+id/room_count_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.18"
+                        android:text="CLIENTS"
+                        android:textColor="@color/muted"
+                        android:textSize="8sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="58dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_metrics"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingLeft="10dp"
+                    android:paddingTop="9dp">
+
+                    <TextView
+                        android:id="@+id/room_metric_label_1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.16"
+                        android:text="UPLINK"
+                        android:textColor="@color/muted_2"
+                        android:textSize="7.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/room_metric_value_1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:fontFamily="monospace"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text="OPUS 48K"
+                        android:textColor="@color/accent"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="match_parent"
+                    android:background="@color/stroke" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingLeft="10dp"
+                    android:paddingTop="9dp">
+
+                    <TextView
+                        android:id="@+id/room_metric_label_2"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.16"
+                        android:text="LATENCY"
+                        android:textColor="@color/muted_2"
+                        android:textSize="7.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/room_metric_value_2"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:fontFamily="monospace"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text="-- MS"
+                        android:textColor="@color/text"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="match_parent"
+                    android:background="@color/stroke" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingLeft="10dp"
+                    android:paddingTop="9dp">
+
+                    <TextView
+                        android:id="@+id/room_metric_label_3"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.16"
+                        android:text="JITTER"
+                        android:textColor="@color/muted_2"
+                        android:textSize="7.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/room_metric_value_3"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:fontFamily="monospace"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text="-- MS"
+                        android:textColor="@color/text"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- section tabs -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_tabs"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/room_tab_channels"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/room_tab_channels_no"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text="01"
+                            android:textColor="@color/muted_2"
+                            android:textSize="7.5sp" />
+
+                        <TextView
+                            android:id="@+id/room_tab_channels_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginLeft="5dp"
+                            android:text="@string/channels"
+                            android:textColor="@color/muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <View
+                        android:id="@+id/room_tab_channels_line"
+                        android:layout_width="18dp"
+                        android:layout_height="2dp"
+                        android:layout_marginTop="4dp"
+                        android:background="@color/accent"
+                        android:visibility="visible" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/room_tab_members"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/room_tab_members_no"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text="02"
+                            android:textColor="@color/muted_2"
+                            android:textSize="7.5sp" />
+
+                        <TextView
+                            android:id="@+id/room_tab_members_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginLeft="5dp"
+                            android:text="@string/members"
+                            android:textColor="@color/muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <View
+                        android:id="@+id/room_tab_members_line"
+                        android:layout_width="18dp"
+                        android:layout_height="2dp"
+                        android:layout_marginTop="4dp"
+                        android:background="@color/accent"
+                        android:visibility="invisible" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/room_tab_chat"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/room_tab_chat_no"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text="03"
+                            android:textColor="@color/muted_2"
+                            android:textSize="7.5sp" />
+
+                        <TextView
+                            android:id="@+id/room_tab_chat_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginLeft="5dp"
+                            android:text="@string/chat"
+                            android:textColor="@color/muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <View
+                        android:id="@+id/room_tab_chat_line"
+                        android:layout_width="18dp"
+                        android:layout_height="2dp"
+                        android:layout_marginTop="4dp"
+                        android:background="@color/accent"
+                        android:visibility="invisible" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/room_tab_events"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/room_tab_events_no"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text="04"
+                            android:textColor="@color/muted_2"
+                            android:textSize="7.5sp" />
+
+                        <TextView
+                            android:id="@+id/room_tab_events_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginLeft="5dp"
+                            android:text="@string/events"
+                            android:textColor="@color/muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <View
+                        android:id="@+id/room_tab_events_line"
+                        android:layout_width="18dp"
+                        android:layout_height="2dp"
+                        android:layout_marginTop="4dp"
+                        android:background="@color/accent"
+                        android:visibility="invisible" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
-    </TabHost>
 
-    <LinearLayout
-        android:id="@+id/room_chat_bar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_bottom_bar"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingLeft="10dp"
-        android:paddingTop="7dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="7dp">
+        <FrameLayout
+            android:id="@+id/room_content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
 
-        <Spinner
-            android:id="@+id/room_chat_target"
-            android:layout_width="wrap_content"
-            android:layout_height="42dp"
-            android:minWidth="92dp" />
+        </FrameLayout>
 
-        <EditText
-            android:id="@+id/room_chat_input"
-            android:layout_width="0dp"
-            android:layout_height="42dp"
-            android:layout_marginLeft="8dp"
-            android:layout_weight="1"
-            android:background="@drawable/field_bg"
-            android:hint="@string/chat_hint"
-            android:imeOptions="actionSend"
-            android:inputType="text"
+        <LinearLayout
+            android:id="@+id/room_chat_bar"
+            android:layout_width="match_parent"
+            android:layout_height="62dp"
+            android:background="@drawable/bg_composer"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:paddingLeft="14dp"
+            android:paddingTop="9dp"
             android:paddingRight="14dp"
-            android:singleLine="true"
-            android:textColor="@color/text"
-            android:textColorHint="#6f6191"
-            android:textSize="14sp" />
+            android:paddingBottom="9dp"
+            android:visibility="gone">
 
-        <Button
-            android:id="@+id/room_chat_send"
-            style="@style/PillButton"
-            android:layout_width="wrap_content"
-            android:layout_height="42dp"
-            android:layout_marginLeft="8dp"
-            android:background="@drawable/pill_send"
-            android:minWidth="62dp"
-            android:text="@string/send"
-            android:textColor="#ffffff"
-            android:textSize="13sp" />
+            <Spinner
+                android:id="@+id/room_chat_target"
+                android:layout_width="84dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_chip"
+                android:paddingLeft="8dp"
+                android:paddingRight="8dp"
+                android:popupBackground="@color/surface"
+                android:spinnerMode="dropdown" />
+
+            <EditText
+                android:id="@+id/room_chat_input"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_marginLeft="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_field_dark"
+                android:hint="@string/chat_hint"
+                android:imeOptions="actionSend"
+                android:inputType="text"
+                android:maxLines="1"
+                android:paddingLeft="11dp"
+                android:paddingRight="11dp"
+                android:singleLine="true"
+                android:textColor="@color/text"
+                android:textColorHint="#44503F"
+                android:textCursorDrawable="@null"
+                android:textSize="12.5sp" />
+
+            <ImageButton
+                android:id="@+id/room_chat_send"
+                android:layout_width="46dp"
+                android:layout_height="44dp"
+                android:layout_marginLeft="8dp"
+                android:background="@drawable/bg_send"
+                android:contentDescription="@string/send"
+                android:padding="12dp"
+                android:src="@drawable/ic_send"
+                android:tint="#0A0F04" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/room_nav"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:background="@drawable/bg_nav"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/room_nav_channels"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_nav_channels"
+                android:drawablePadding="2dp"
+                android:drawableTint="@color/nav_item"
+                android:gravity="center"
+                android:text="@string/channels"
+                android:textColor="@color/nav_item"
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/room_nav_members"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_nav_members"
+                android:drawablePadding="2dp"
+                android:drawableTint="@color/nav_item"
+                android:gravity="center"
+                android:text="@string/members"
+                android:textColor="@color/nav_item"
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/room_nav_chat"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_nav_chat"
+                android:drawablePadding="2dp"
+                android:drawableTint="@color/nav_item"
+                android:gravity="center"
+                android:text="@string/chat"
+                android:textColor="@color/nav_item"
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/room_nav_events"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/ic_nav_events"
+                android:drawablePadding="2dp"
+                android:drawableTint="@color/nav_item"
+                android:gravity="center"
+                android:text="@string/events"
+                android:textColor="@color/nav_item"
+                android:textSize="9sp" />
+        </LinearLayout>
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/room_bottom_bar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_bottom_bar"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingLeft="12dp"
-        android:paddingTop="8dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="8dp">
-
-        <TextView
-            android:id="@+id/room_self_name"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginRight="6dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:textColor="@color/text"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/room_mic"
-            style="@style/PillButton"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:background="@drawable/pill_neutral"
-            android:text="@string/mic_off"
-            android:textColor="@color/text" />
-
-        <Button
-            android:id="@+id/room_speaker"
-            style="@style/PillButton"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginLeft="6dp"
-            android:background="@drawable/pill_neutral"
-            android:text="@string/speaker_on"
-            android:textColor="@color/text" />
-
-        <Button
-            android:id="@+id/room_settings"
-            style="@style/PillButton"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginLeft="6dp"
-            android:background="@drawable/pill_neutral"
-            android:text="@string/settings"
-            android:textColor="@color/text" />
-
-        <Button
-            android:id="@+id/room_leave"
-            style="@style/PillButton"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginLeft="6dp"
-            android:background="@drawable/pill_danger"
-            android:text="@string/leave"
-            android:textColor="@color/danger" />
-    </LinearLayout>
-</LinearLayout>
+    <ImageButton
+        android:id="@+id/room_mic"
+        android:layout_width="58dp"
+        android:layout_height="58dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginRight="18dp"
+        android:layout_marginBottom="64dp"
+        android:background="@drawable/bg_mic_fab"
+        android:contentDescription="@string/mic_off"
+        android:padding="16dp"
+        android:src="@drawable/ic_mic_off"
+        android:tint="#0A0F04" />
+</FrameLayout>

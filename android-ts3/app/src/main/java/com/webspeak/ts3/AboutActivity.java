@@ -1,14 +1,16 @@
 package com.webspeak.ts3;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.net.Uri;
 import android.os.Bundle;
-import android.text.Html;
-import android.text.method.LinkMovementMethod;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.widget.Button;
 import android.widget.TextView;
+import android.view.ViewGroup;
 
 /**
  * Credits and the non-affiliation notice.
@@ -60,13 +62,27 @@ public final class AboutActivity extends Activity {
         });
         root.requestApplyInsets();
 
-        TextView body = findViewById(R.id.about_body);
-        body.setText(Html.fromHtml(getString(R.string.about_body, versionName()),
-                Html.FROM_HTML_MODE_LEGACY));
-        body.setMovementMethod(LinkMovementMethod.getInstance());
+        String name = versionName();
+        int build = 0;
+        int dot = name.lastIndexOf('.');
+        if (dot >= 0) {
+            try {
+                build = Integer.parseInt(name.substring(dot + 1));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        TextView version = findViewById(R.id.about_version);
+        version.setText("v" + name);
+        TextView versionLine = findViewById(R.id.about_version_line);
+        versionLine.setText(getString(R.string.about_version_line_format, name, build,
+                debuggable ? "DEBUG" : "RELEASE"));
 
-        Button back = findViewById(R.id.about_back);
-        TextView hint = findViewById(R.id.about_hint);
+        ViewGroup credits = findViewById(R.id.about_credits);
+        bindCreditLinks(credits);
+
+        View back = findViewById(R.id.about_back);
+        View hint = findViewById(R.id.about_hint);
         back.setVisibility(gate ? View.GONE : View.VISIBLE);
         hint.setVisibility(gate ? View.VISIBLE : View.GONE);
         back.setOnClickListener(view -> finish());
@@ -155,6 +171,26 @@ public final class AboutActivity extends Activity {
             return;
         }
         super.onBackPressed();
+    }
+
+    private void bindCreditLinks(ViewGroup group) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof ViewGroup) {
+                bindCreditLinks((ViewGroup) child);
+            }
+            Object tag = child.getTag();
+            if (tag instanceof String) {
+                String url = (String) tag;
+                child.setOnClickListener(view -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (ActivityNotFoundException ignored) {
+                        // No browser installed: the credit is still readable.
+                    }
+                });
+            }
+        }
     }
 
     private String versionName() {
