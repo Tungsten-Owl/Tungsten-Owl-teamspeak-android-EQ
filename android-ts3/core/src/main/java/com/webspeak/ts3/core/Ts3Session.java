@@ -132,6 +132,8 @@ public final class Ts3Session {
     private final Map<Integer, ChannelInfo> channels = new LinkedHashMap<>();
     private final Map<Integer, MemberInfo> members = new LinkedHashMap<>();
     private final List<ChatMessage> chatHistory = new ArrayList<>();
+    /** Rows whose send is still in flight; an echo can arrive first. */
+    private final List<ChatMessage> pendingOutgoing = new ArrayList<>();
     private final List<SessionEvent> events = new ArrayList<>();
 
     private final Executor callbackExecutor;
@@ -582,43 +584,62 @@ public final class Ts3Session {
     public void sendChannelMessage(String message) throws Exception {
         LocalTeamspeakClientSocket socket = requireClient();
         int channelId = currentChannelId();
-        socket.sendChannelMessage(channelId, message);
-        ChatMessage outgoing = new ChatMessage();
-        outgoing.targetMode = ChatMessage.TARGET_CHANNEL;
-        outgoing.targetId = channelId;
-        outgoing.invokerId = selfId;
-        outgoing.invokerName = socket.getNickname();
-        outgoing.invokerUid = selfUid();
-        outgoing.message = message;
-        outgoing.outgoing = true;
-        addChat(outgoing);
+        ChatMessage outgoing = outgoingMessage(ChatMessage.TARGET_CHANNEL, channelId,
+                message, socket);
+        sendOutgoing(outgoing, () -> socket.sendChannelMessage(channelId, message));
     }
 
     public void sendServerMessage(String message) throws Exception {
         LocalTeamspeakClientSocket socket = requireClient();
-        socket.sendServerMessage(message);
-        ChatMessage outgoing = new ChatMessage();
-        outgoing.targetMode = ChatMessage.TARGET_SERVER;
-        outgoing.invokerId = selfId;
-        outgoing.invokerName = socket.getNickname();
-        outgoing.invokerUid = selfUid();
-        outgoing.message = message;
-        outgoing.outgoing = true;
-        addChat(outgoing);
+        ChatMessage outgoing = outgoingMessage(ChatMessage.TARGET_SERVER, 0, message, socket);
+        sendOutgoing(outgoing, () -> socket.sendServerMessage(message));
     }
 
     public void sendPrivateMessage(int clientId, String message) throws Exception {
         LocalTeamspeakClientSocket socket = requireClient();
-        socket.sendPrivateMessage(clientId, message);
+        ChatMessage outgoing = outgoingMessage(ChatMessage.TARGET_CLIENT, clientId,
+                message, socket);
+        sendOutgoing(outgoing, () -> socket.sendPrivateMessage(clientId, message));
+    }
+
+    private ChatMessage outgoingMessage(int mode, int targetId, String text,
+                                         LocalTeamspeakClientSocket socket) {
         ChatMessage outgoing = new ChatMessage();
-        outgoing.targetMode = ChatMessage.TARGET_CLIENT;
-        outgoing.targetId = clientId;
+        outgoing.targetMode = mode;
+        outgoing.targetId = targetId;
         outgoing.invokerId = selfId;
         outgoing.invokerName = socket.getNickname();
         outgoing.invokerUid = selfUid();
-        outgoing.message = message;
+        outgoing.message = text;
         outgoing.outgoing = true;
+        return outgoing;
+    }
+
+    private interface SocketSend {
+        void send() throws Exception;
+    }
+
+    /**
+     * Registers the local row before sending. The server can echo the message
+     * before the send call returns; without the pending row that echo was added
+     * as a second message and then the local row was appended behind it.
+     */
+    private void sendOutgoing(ChatMessage outgoing, SocketSend send) throws Exception {
+        synchronized (lock) {
+            pendingOutgoing.add(outgoing);
+        }
+        try {
+            send.send();
+        } catch (Throwable error) {
+            synchronized (lock) {
+                pendingOutgoing.remove(outgoing);
+            }
+            throw error;
+        }
         addChat(outgoing);
+        synchronized (lock) {
+            pendingOutgoing.remove(outgoing);
+        }
     }
 
     public void joinChannel(int channelId, String password) throws Exception {
@@ -1217,6 +1238,11 @@ public final class Ts3Session {
                 // A slow link can deliver the echo after the previous 3 s window;
                 // 8 s still cannot hide a deliberately repeated message because
                 // each send adds its own outgoing row.
+                if (now - previous.timestamp > 8_000L) continue;
+                return true;
+            }
+            for (ChatMessage previous : pendingOutgoing) {
+                if (!previous.message.equals(incoming.message)) continue;
                 if (now - previous.timestamp > 8_000L) continue;
                 return true;
             }
