@@ -1194,17 +1194,30 @@ public final class Ts3Session {
         postChat(message);
     }
 
-    /** The server echoes a sender's own chat; keep the locally recorded line only once. */
+    /**
+     * The server echoes a sender's own chat; keep the locally recorded line only
+     * once.
+     *
+     * <p>The echo is matched on sender + text + time only. Some servers answer a
+     * channel message with a different {@code target} value than the one that was
+     * sent, so comparing the target made the echo look like a second message and
+     * every outgoing line appeared twice.
+     */
     private boolean isDuplicateOutgoing(ChatMessage incoming) {
+        String uid = selfUid();
+        boolean fromSelf = incoming.invokerId == selfId
+                || (!incoming.invokerUid.isEmpty() && incoming.invokerUid.equals(uid));
+        if (!fromSelf) return false;
         long now = System.currentTimeMillis();
         synchronized (lock) {
             for (int i = chatHistory.size() - 1; i >= 0 && i >= chatHistory.size() - 8; i--) {
                 ChatMessage previous = chatHistory.get(i);
                 if (!previous.outgoing) continue;
-                if (previous.targetMode != incoming.targetMode) continue;
-                if (previous.targetId != incoming.targetId) continue;
                 if (!previous.message.equals(incoming.message)) continue;
-                if (now - previous.timestamp > 3_000L) continue;
+                // A slow link can deliver the echo after the previous 3 s window;
+                // 8 s still cannot hide a deliberately repeated message because
+                // each send adds its own outgoing row.
+                if (now - previous.timestamp > 8_000L) continue;
                 return true;
             }
         }
